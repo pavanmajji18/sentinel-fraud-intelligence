@@ -41,3 +41,7 @@ jobs:
         run: |
           pytest sentinel-rag-investigator/tests/ -v
 
+      - name: Run Point-in-Time Feature Pipeline Unit Tests
+        run: |
+          pytest sentinel-feature-pipeline/tests/ -v
+

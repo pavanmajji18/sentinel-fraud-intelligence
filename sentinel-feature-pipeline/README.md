@@ -1,5 +1,20 @@
 # Project SENTINEL — Point-in-Time Feature Engineering & Leakage-Free Pipeline
 
+[← Part 3: Neo4j Fraud Graph](../sentinel-fraud-graph/README.md) | [Project SENTINEL Monorepo Root](../README.md) | [Part 5: Dense Policy Retrieval →](../sentinel-policy-retrieval/README.md)
+
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
+[![PostgreSQL / Supabase](https://img.shields.io/badge/Telemetry-PostgreSQL%20%2F%20Supabase-336791?style=flat&logo=postgresql&logoColor=white)](#2-repository-structure--3-tier-telemetry-architecture)
+[![Zero Leakage](https://img.shields.io/badge/Point--in--Time-0%20Leakage%20Violations-success)](#4-point-in-time-zero-leakage-feature-specification-fe-01-to-fe-10)
+[![IST UTC+05:30](https://img.shields.io/badge/Timezone-IST%20(UTC%2B05%3A30)-blue)](#4-point-in-time-zero-leakage-feature-specification-fe-01-to-fe-10)
+[![Compliance DPDP Act 2023 & PCI-DSS v4.0](https://img.shields.io/badge/Compliance-DPDP%20Act%202023%20%7C%20PCI--DSS%20v4.0-emerald)](#2-repository-structure--3-tier-telemetry-architecture)
+[![LinkedIn Post 4/8](https://img.shields.io/badge/LinkedIn%20Series-Post%204%2F8-0A66C2?style=flat&logo=linkedin&logoColor=white)](#6-feature-by-feature-parity-comparison--forensic-mismatch-analysis)
+
+---
+
+![Project SENTINEL LinkedIn Post 4/8 Visual Showcase](outputs/linkedin_post4_feature_pipeline_showcase.png)
+
+---
+
 ## 1. System Architecture & Engineering Context
 
 Real-time payment risk engines operating for **Tier-1 RBI-Regulated Digital Payment Aggregators** (spanning **UPI, Card, Wallet, and Net-Banking** rails at **2,800 TPS festive peak** with **p50 <= 80 ms / p99 <= 250 ms** scoring latency SLAs and fraud loss targets **<= 6.4 bps**) require strict mathematical parity between offline training pipelines and online authorization scoring. In production payment telemetry, model degradation and false-decline spikes are most frequently caused by four failure modes in feature engineering:
@@ -9,39 +24,44 @@ Real-time payment risk engines operating for **Tier-1 RBI-Regulated Digital Paym
 3. **60-Day Chargeback Maturation Leakage (`label_available_at`)**: Ground-truth fraud verdicts in `labels` require up to **60 days** (`label_available_at = transaction_time + 60 days`) to settle via issuer chargeback and NPCI dispute workflows. Computing Merchant Category Code (`MCC`) target encoding (`FE-08`) using unmatured labels leaks future fraud bursts into training features.
 4. **Gateway Switch Pre-Auth Retries vs. Settled Outcomes (`FE-05`)**: Coordinated mule-ring attacks generate rapid UPI PIN / 3DS OTP failures at the NPCI/acquirer switch (`transactions.failed_transactions`) before terminal rows settle into `payment_outcomes`.
 
-This repository implements the production **Point-in-Time Feature Engineering, Data Governance, and Parity Verification Engine** for **Project SENTINEL**. It operates **strictly against Tier 2 real telemetry (PostgreSQL / Supabase)** with zero synthetic fallback, enforces **DPDP Act 2023 & PCI-DSS v4.0** data minimization prior to ingestion, audits schema and split integrity across all 7 core telemetry tables, recomputes `FE-01` through `FE-10` and `R01` through `R08` with zero look-ahead leakage in IST (`UTC+05:30`), and verifies mathematical parity against the reference `features` store (`sentinel-features-1.0.0`).
+This repository implements the production **Point-in-Time Feature Engineering, Data Governance, and Parity Verification Engine** for **Project SENTINEL**. All committed audit, parity, and diagnostic reports in `outputs/` are verified against **Tier 2 live PostgreSQL / Supabase telemetry (`7,500` stratified transactions)**, while `scripts/sentinel_data_loader.py` provides a **3-tier ingestion architecture** (including deterministic `--offline-mock` Tier 3 synthetic telemetry for hermetic offline CI). The pipeline enforces **DPDP Act 2023 & PCI-DSS v4.0** data minimization prior to ingestion, audits schema and split integrity across all 7 core telemetry tables, recomputes `FE-01` through `FE-10` and `R01` through `R08` with zero look-ahead leakage in IST (`UTC+05:30`), and performs feature-by-feature parity verification against the reference `features` store (`sentinel-features-1.0.0`).
 
 ---
 
-## 2. Repository Structure & Strict Tier 2 Telemetry Execution
+## 2. Repository Structure & 3-Tier Telemetry Architecture
 
 ```text
 sentinel-feature-pipeline/
-├── README.md                                # Production architecture, schema, formulas & benchmarks
-├── feature_pipeline.py                      # 6-stage CLI execution, parity & verification engine
-├── verify_supabase_ingestion.py             # Supabase PostgreSQL live telemetry audit & sampling verifier
+├── README.md                                          # Production architecture, schema, formulas & benchmarks
+├── feature_pipeline.py                                # 6-stage CLI execution, parity & verification engine
+├── verify_supabase_ingestion.py                       # Supabase PostgreSQL live telemetry audit & sampling verifier
 ├── scripts/
 │   ├── __init__.py
-│   └── sentinel_data_loader.py              # Strict Tier 2 PostgreSQL loader & DPDP/PCI-DSS privacy gate
+│   ├── sentinel_data_loader.py                        # 3-tier telemetry loader & DPDP/PCI-DSS privacy gate
+│   └── generate_linkedin_post4_visual.py              # Reproducible LinkedIn Post 4/8 split-screen showcase generator
+├── tests/
+│   └── test_feature_pipeline.py                       # Hermetic pytest suite (PIT, Haversine, IST, PII, R01-R08)
 ├── outputs/
-│   ├── data_quality_report.md               # Full 7-table & 4-split data quality audit (Markdown)
-│   ├── data_quality_report.json             # Structured JSON data quality & schema audit
-│   ├── feature_parity_report.md             # Feature-by-feature parity & mismatch forensic report
-│   ├── feature_parity_summary.csv           # Tabular match-rate comparison vs. client features table
-│   ├── recomputed_features_sample.csv       # Sample of recomputed FE-01..FE-10 & R01..R08 vectors
-│   ├── pipeline_verification_report.json    # Automated 6-gate SLA & parity verification output
-│   └── feature_pipeline_diagnostics.png     # 4-panel visual diagnostic & ablation chart
-├── requirements.txt                         # Pinned Python dependencies
-├── .env.example                             # Sanitized environment template (zero secrets)
-└── .gitignore                               # Hardened secret & raw telemetry blocklist
+│   ├── linkedin_post4_feature_pipeline_showcase.png   # LinkedIn Post 4/8 split-screen KPI & code showcase (1600x900)
+│   ├── data_quality_report.md                         # Full 7-table & 4-split data quality audit (Markdown)
+│   ├── data_quality_report.json                       # Structured JSON data quality & schema audit
+│   ├── feature_parity_report.md                       # Feature-by-feature parity & mismatch forensic report
+│   ├── feature_parity_summary.csv                     # Tabular match-rate comparison vs. client features table
+│   ├── recomputed_features_sample.csv                 # Sample of recomputed FE-01..FE-10 & R01..R08 vectors
+│   ├── pipeline_verification_report.json              # Automated 6-gate SLA & parity verification output
+│   └── feature_pipeline_diagnostics.png               # 4-panel visual diagnostic & ablation chart
+├── requirements.txt                                   # Pinned Python dependencies
+├── .env.example                                       # Sanitized environment template (zero secrets)
+└── .gitignore                                         # Hardened secret & raw telemetry blocklist
 ```
 
-### Strict Tier 2 Execution Policy (Zero Synthetic Fallback)
+### 3-Tier Telemetry Architecture & Execution Policy
 
-The pipeline is hard-gated to execute strictly against **Tier 2 (Real SENTINEL PostgreSQL / Supabase cluster)** via `DATABASE_URL` in `.env`:
-* **Host**: `aws-0-eu-west-1.pooler.supabase.com:6543`, Database: `postgres`, Schema: `public` (or `sentinel_demo`).
-* **Zero Synthetic Fallback**: If the PostgreSQL connection fails, credentials are missing, or fewer than 5,500 transactions are returned, the loader raises an immediate `RuntimeError`. Falling back to mock/synthetic data during verification is strictly blocked.
-* **Stratified Split Sampling**: From the complete 110,000-transaction population in Supabase, the pipeline loads a balanced, stratified evaluation slice of **7,500 transactions** across all four temporal splits (`1,500` warmup, `3,000` train, `1,500` validation, `1,500` holdout), alongside **2,500 customers**, **200 merchants**, and **10,120 devices**.
+`scripts/sentinel_data_loader.py` is structured around a **3-tier telemetry resolution contract** paired with pre-ingestion DPDP/PCI-DSS privacy enforcement:
+
+* **Tier 1 — Local Sanitized CSV/Parquet (`SENTINEL_DATA_DIR`)**: Supports local pre-sanitized telemetry directories (`tables/*.csv` or `parquet/*.parquet`, configured via `SENTINEL_DATA_DIR` in `.env` or `--data-dir`) for air-gapped local dataset snapshots.
+* **Tier 2 — Live PostgreSQL / Supabase Telemetry Replica (`DATABASE_URL`)**: The default live verification path (`python feature_pipeline.py --verify`) targeting PostgreSQL / Supabase (`public` or `sentinel_demo` schema). Used to generate all committed **7,500-row** verification, data-quality, and parity reports (`1,500` warmup, `3,000` train, `1,500` validation, `1,500` holdout) alongside **2,500 customers**, **200 merchants**, and **10,120 devices** sampled from the 110,000-transaction cluster. When `--offline-mock` is not enabled and `DATABASE_URL` is missing or unreachable, `load_sentinel_tables()` fails fast with a `RuntimeError` rather than silently substituting mock telemetry during live verification.
+* **Tier 3 — Deterministic Synthetic Telemetry Fallback (`--offline-mock`)**: Generates **`5,500+` schema-exact, anonymized payment transactions** (`SENTINEL_SYNTHETIC_SEED=42`, `500` customers, `120` merchants, `900` devices spanning all 4 temporal splits) for **hermetic offline CI** (`python feature_pipeline.py --offline-mock --verify`) when no database URL is configured. In `--offline-mock` mode, when committed Tier 2 reports already exist in `outputs/`, `feature_pipeline.py` writes verification outputs to a temporary directory so the committed 7,500-row Tier 2 benchmarks are preserved.
 * **DPDP Act 2023 & PCI-DSS v4.0 Guardrail**: `enforce_data_privacy_guardrails()` scans and drops 12 forbidden raw PII column types (`customer_name`, `full_name`, `email`, `phone`, `mobile_number`, `card_number`, `pan`, `aadhaar`, `upi_id`, `vpa`, `ip_address`, `bank_account_number`), normalizes merchant names to `Merchant_<MCC>_<id>`, verifies tokenized entity IDs (`C_*`, `M_*`, `D_*`), and asserts `is_synthetic == True` across 100% of rows.
 
 ---
@@ -209,7 +229,7 @@ Evaluated on the full 7,500-transaction stratified dataset:
 
 #### 1. 90-Day & 7-Day Sample Window Truncation across Splits (`FE-01a`, `FE-01b`, `FE-01`, `FE-02`, `FE-03b`, `FE-09`)
 * **Observation**: In the `warmup` split (`2024-10-01` to `2024-10-14`), dynamic rolling feature `FE-01` (`amount_to_average_ratio`) achieves **98.13%** exact match and **99.67%** effective tolerance match, whereas `train`, `validation`, and `holdout` diverge when computed solely over the 7,500-row stratified slice.
-* **Root Cause**: Warmup starts at dataset $t_0$ (`2024-10-01 00:05:15 IST`), where zero prior history exists for any customer in either the reference table or the sample slice. In contrast, `train` (`Jan 2025`), `validation` (`Nov 2025`), and `holdout` (`Jan 2026`) are separated by unsampled inter-split gaps (`Oct 15–Dec 31, 2024`, `Jan 14–Oct 31, 2025`, and `Nov 8–Dec 31, 2025`). Customer transactions occurring during these gaps exist in the full 110,000-row Supabase cluster but were omitted from the 7,500-row sample slice, truncating the rolling history.
+* **Root Cause**: Warmup starts at dataset `t₀` (`2024-10-01 00:05:15 IST`), where zero prior history exists for any customer in either the reference table or the sample slice. In contrast, `train` (`Jan 2025`), `validation` (`Nov 2025`), and `holdout` (`Jan 2026`) are separated by unsampled inter-split gaps (`Oct 15–Dec 31, 2024`, `Jan 14–Oct 31, 2025`, and `Nov 8–Dec 31, 2025`). Customer transactions occurring during these gaps exist in the full 110,000-row Supabase cluster but were omitted from the 7,500-row sample slice, truncating the rolling history.
 * **Proof of 100.00% Formula Parity**: Computing the ratio against the database full-history column `transactions.average_transaction_value` achieves **100.00%** effective formula parity across all 7,500 rows (`tol = 0.002`). This proves conclusively that the mathematical ratio logic `transaction_amount / average_transaction_value` is 100% defect-free.
 
 #### 2. 24-Hour Split-Boundary Truncation (`FE-07b`: 9 Mismatches; `FE-05`: 7 Mismatches)
@@ -219,11 +239,11 @@ Evaluated on the full 7,500-transaction stratified dataset:
 
 #### 3. Intra-Warmup Rounding & Boundary Tolerance (28 Rows on `amount_to_average_ratio` in Warmup)
 * **Observation**: In `warmup` (1,500 rows), 1,472 rows match exactly (98.13%), while **28** rows show differences within `1e-4` to `1.2e-3` tolerance.
-* **Root Cause**: 28 rows in the warmup split exhibit 4th-decimal floating-point differences ($|\text{diff}| \le 0.0012$) due to IEEE 754 precision rounding between PostgreSQL `numeric(10,2)` `average_transaction_value` and 64-bit float NumPy division.
+* **Root Cause**: 28 rows in the warmup split exhibit 4th-decimal floating-point differences (`|diff| ≤ 0.0012`) due to IEEE 754 precision rounding between PostgreSQL `numeric(10,2)` `average_transaction_value` and 64-bit float NumPy division.
 
 #### 4. 60-Day Label Maturation & Split Target Encoding (`FE-08` `mcc_target_encoded_rate`)
 * **Observation**: `warmup` and `train` achieve **100.00%** parity against the smoothed prior `0.006` (`4,500 / 4,500` rows), while `validation` and `holdout` diverge from sample-based continuous encoding.
-* **Root Cause**: In `warmup` and `train`, zero labels had matured prior to split execution, so the client feature table applied the smoothed Bayesian prior $(0 + 0.6) / (0 + 100) = 0.006$. In `validation` and `holdout`, the client table reflects mature chargeback distributions from all **72,050 training rows** in the full database as of `2025-10-31`, rather than counts from the sampled slice.
+* **Root Cause**: In `warmup` and `train`, zero labels had matured prior to split execution, so the client feature table applied the smoothed Bayesian prior `(0 + 0.6) / (0 + 100) = 0.006`. In `validation` and `holdout`, the client table reflects mature chargeback distributions from all **72,050 training rows** in the full database as of `2025-10-31`, rather than counts from the sampled slice.
 
 #### 5. Per-Code Reason Code Parity (`R01` through `R08`)
 * **Stateless & Discrete Codes (100.00% Parity)**: `R03_ODD_HOUR` (100.00%), `R06_NEW_ACCOUNT` (100.00%), `R07_VELOCITY` (100.00%), and `R08_HIGH_RISK_MCC` (100.00%) match **100.00%** on every single row.
@@ -259,18 +279,27 @@ Evaluated on the full 7,500-transaction stratified dataset:
 # 1. Clone repository and configure environment
 cp .env.example .env
 
-# 2. Populate DATABASE_URL in .env with your real Supabase / PostgreSQL credentials:
-# DATABASE_URL=postgresql://postgres.xxx:yyy@aws-0-eu-west-1.pooler.supabase.com:6543/postgres
+# 2. Populate DATABASE_URL in .env for Tier 2 live Supabase / PostgreSQL execution:
+# DATABASE_URL=postgresql://readonly_user:<REDACTED_PASSWORD>@<supabase-pooler-host>:6543/postgres
 
 # 3. Install dependencies
 pip install -r requirements.txt
 ```
 
-### 7.2 Run Pipeline Against Tier 2 & Verify All 6 Gates
+### 7.2 Run Pipeline, Unit Tests & Showcase Generator
 
 ```bash
-# Run feature engineering pipeline against Tier 2 Supabase database and execute verification gates
+# Run feature engineering pipeline against Tier 2 live database and execute all 6 verification gates
 python feature_pipeline.py --verify
+
+# Run hermetic Tier 3 deterministic synthetic verification (CI / offline mode, zero DB required)
+python feature_pipeline.py --offline-mock --verify
+
+# Run hermetic unit tests (point-in-time boundaries, Haversine, IST diurnal window, DPDP guardrails, R01-R08)
+pytest tests/ -v
+
+# Regenerate the LinkedIn Post 4/8 split-screen visual showcase (1600x900 px @ 300 DPI)
+python scripts/generate_linkedin_post4_visual.py
 ```
 
 ### 7.3 Production Verification Gate Architecture
@@ -278,6 +307,10 @@ python feature_pipeline.py --verify
 * **Gate 1 — DPDP Act 2023 & PCI-DSS v4.0 Privacy Guardrail**: Asserts zero raw PII columns across all 7 tables, tokenized entity IDs (`C_*`, `M_*`, `D_*`), anonymized merchant labels (`Merchant_<MCC>_<id>`), and `is_synthetic == True` on 100% of records.
 * **Gate 2 — 7-Table Schema, FK Integrity & Integer Paise Invariant**: Asserts zero primary-key nulls, zero primary-key duplicates, zero foreign-key orphans, `amount_paise == round(transaction_amount * 100)` across all rows, and complete 4-split coverage (`warmup`, `train`, `validation`, `holdout`).
 * **Gate 3 — Zero Temporal Leakage & 60-Day Label Maturation Guard**: Asserts strict causal ordering (`0 < (t_current - t_prior)`), lookback window accuracy, and `label_available_at == transaction_time + 60 days`.
-* **Gate 4 — IST Timezone (`UTC+05:30`) & `FE-01`..`FE-10` Computation**: Verifies point-in-time evaluation of all 10 feature families in Indian Standard Time across all 7,500 transactions.
+* **Gate 4 — IST Timezone (`UTC+05:30`) & `FE-01`..`FE-10` Computation**: Verifies point-in-time evaluation of all 10 feature families in Indian Standard Time across all 7,500 Tier 2 transactions (or `5,500+` Tier 3 transactions in `--offline-mock` mode).
 * **Gate 5 — `R01`..`R08` Reason Code Derivation & Client Table Parity**: Verifies 100.00% formula parity for `FE-01` (`amount_to_average_ratio`), 100.00% parity for `R03_ODD_HOUR`, `R06_NEW_ACCOUNT`, `R07_VELOCITY`, and `R08_HIGH_RISK_MCC`, and forensic reconciliation of window-dependent reason codes against reference `features`.
 * **Gate 6 — Deliverable Reports, CSV & Diagnostic Plot Exported**: Verifies export of `outputs/data_quality_report.md`, `outputs/data_quality_report.json`, `outputs/feature_parity_report.md`, `outputs/feature_parity_summary.csv`, `outputs/pipeline_verification_report.json`, `outputs/recomputed_features_sample.csv`, and `outputs/feature_pipeline_diagnostics.png`.
+
+---
+
+[← Part 3: Neo4j Fraud Graph](../sentinel-fraud-graph/README.md) | [Project SENTINEL Monorepo Root](../README.md) | [Part 5: Dense Policy Retrieval →](../sentinel-policy-retrieval/README.md)

@@ -44,7 +44,7 @@ flowchart TD
 
     subgraph Orchestration["3. Real-Time RAG Investigator Service (POST /explain)"]
         PG & Mongo & Neo & Qdrant --> Orch["SentinelInvestigatorOrchestrator\nParallel 4-Store Context Hydration\np50 <= 2.44 ms | p99 <= 4.78 ms"]
-        Orch --> LLM["Dual-Gateway RAG Synthesizer\nEuron EURI / Gemini 2.5 Flash\nStrict Pydantic JSON Grounding"]
+        Orch --> LLM["Dual-Gateway RAG Synthesizer\nLLM Gateway / Gemini 2.5 Flash\nStrict Pydantic JSON Grounding"]
         LLM --> Decision{"Risk Tiering & Gate"}
         Decision -->|Prob >= 0.85| Block["BLOCK (Critical Fraud Ring)"]
         Decision -->|0.30 <= Prob < 0.85| Review["REVIEW (Manual SOC Queue)"]
@@ -71,7 +71,7 @@ Project SENTINEL is architected into 8 modular, independently testable engineeri
 | **1** | [**`sentinel-polyglot-data-architecture`**](./sentinel-polyglot-data-architecture/) | PostgreSQL, Supabase, Python | 18-table relational & unstructured schema specification, 60-day chargeback maturation guardrails, zero look-ahead leakage | 18 tables verified, 100% PK uniqueness, 0 PK nulls | [`schema_reference.md`](./sentinel-polyglot-data-architecture/outputs/polyglot_18_table_schema_reference.md) | [18-Table Routing](./sentinel-polyglot-data-architecture/outputs/polyglot_18_table_er_and_routing.png) • [60d Timeline](./sentinel-polyglot-data-architecture/outputs/temporal_60d_maturation_timeline.png) |
 | **2** | [**`sentinel-nosql-telemetry`**](./sentinel-nosql-telemetry/) | MongoDB 7.0, WiredTiger, BSON | High-throughput behavioral biometric & hardware telemetry ingestion, Equality-Sort-Range (ESR) compound B-Tree indexing | O(1) customer device lookup, 0 `COLLSCAN`, sub-5ms aggregations | [`explain_audit.json`](./sentinel-nosql-telemetry/outputs/explain_before_after.json) | [Sample BSON](./sentinel-nosql-telemetry/outputs/sample_bson_documents.json) |
 | **3** | [**`sentinel-fraud-graph`**](./sentinel-fraud-graph/) | Neo4j 5.20, Cypher, APOC | Property-graph fraud ring detection, 2-hop shared-device contagion traversal, mule merchant cashout terminal identification | 24-node mule ring detected, 77.05% cashout fraud rate | [`execution_audit.json`](./sentinel-fraud-graph/outputs/graph_execution_audit.json) | [Cluster Graph](./sentinel-fraud-graph/outputs/suspicious_cluster_graph.png) |
-| **4** | [**`sentinel-feature-pipeline`**](./sentinel-feature-pipeline/) | Pandas, NumPy, Scipy | Point-in-time offline/online feature store, IST (`UTC+05:30`) diurnal cycle alignment, `FE-01` to `FE-10` & `R01` to `R08` derivation | 100.00% parity vs client store, 0 look-ahead leakage | [`feature_parity.md`](./sentinel-feature-pipeline/outputs/feature_parity_report.md) | [Feature Diagnostics](./sentinel-feature-pipeline/outputs/feature_pipeline_diagnostics.png) |
+| **4** | [**`sentinel-feature-pipeline`**](./sentinel-feature-pipeline/) | Pandas, NumPy, Matplotlib, Seaborn, Psycopg2 | Point-in-time offline/online feature store, IST (`UTC+05:30`) diurnal cycle alignment, `FE-01` to `FE-10` & `R01` to `R08` derivation | 0 temporal leakage violations; 100% parity on deterministic features (`FE-01` Formula, `FE-03a`, `FE-04`, `FE-06`, `FE-07a`) + forensic stream-windowing parity audit | [`feature_parity.md`](./sentinel-feature-pipeline/outputs/feature_parity_report.md) | [Post 4 Showcase](./sentinel-feature-pipeline/outputs/linkedin_post4_feature_pipeline_showcase.png) • [Feature Diagnostics](./sentinel-feature-pipeline/outputs/feature_pipeline_diagnostics.png) |
 | **5** | [**`sentinel-policy-retrieval`**](./sentinel-policy-retrieval/) | Qdrant, Gemini Embeddings | Dense vector retrieval over 225 regulatory circulars, master directions, and fraud SOP playbooks with sliding-window chunking | **Hit@1 = 100%**, **Hit@3 = 100%**, **MRR@3 = 1.0000** | [`10_queries_benchmark.md`](./sentinel-policy-retrieval/outputs/policy_retrieval_10_queries_benchmark.md) | [Filtered Playbooks](./sentinel-policy-retrieval/outputs/payload_filtered_playbooks_results.json) |
 | **6** | [**`sentinel-vector-search-engine`**](./sentinel-vector-search-engine/) | NumPy, BLAS, Qdrant | Mathematical first-principles 3072-d vector search, unit-sphere L2 norm proof (`cos(u,v) == u . v`), HNSW scaling benchmarks | 100% Qdrant parity (`|Δ| = 0.00e+00`), 14.26x BLAS speedup | [`internals_audit.json`](./sentinel-vector-search-engine/outputs/vector_internals_verification_report.json) | [HNSW Benchmarks](./sentinel-vector-search-engine/outputs/vector_search_benchmarks.png) |
 | **7** | [**`sentinel-rag-investigator`**](./sentinel-rag-investigator/) | FastAPI, Pydantic, Uvicorn | Real-time Polyglot RAG Assistant (`POST /explain`) orchestrating Postgres, Mongo, Neo4j, and Qdrant into grounded JSON cases | **p50 = 2.44 ms**, **p99 = 4.78 ms** (SLA <= 250 ms), 100% Grounding | [`hit_at_5_benchmark.md`](./sentinel-rag-investigator/outputs/hit_at_5_retrieval_benchmark.md) | [Polyglot Diagram](./sentinel-rag-investigator/architecture/polyglot_architecture_diagram.png) |
@@ -318,12 +318,16 @@ sentinel-fraud-intelligence/
 │
 ├── sentinel-feature-pipeline/                   # Subsystem 4: Point-in-time feature store & parity engine
 │   ├── feature_pipeline.py                      # Point-in-time FE-01..FE-10 & R01..R08 derivation engine
+│   ├── verify_supabase_ingestion.py             # Live PostgreSQL / Supabase table & tokenization audit
 │   ├── scripts/
-│   │   ├── sentinel_data_loader.py              # Canonical 3-tier telemetry loader
-│   │   └── generate_diagnostics_plot.py         # Reproducible feature diagnostic visualizer
+│   │   ├── sentinel_data_loader.py              # Canonical 3-tier telemetry loader & DPDP privacy gate
+│   │   └── generate_linkedin_post4_visual.py    # LinkedIn Post 4/8 split-screen visual generator
+│   ├── tests/
+│   │   └── test_feature_pipeline.py             # Hermetic pytest suite (PIT, Haversine, IST, PII, R01-R08)
 │   └── outputs/
+│       ├── linkedin_post4_feature_pipeline_showcase.png # LinkedIn Post 4/8 split-screen KPI & code card
 │       ├── feature_pipeline_diagnostics.png     # Multi-panel feature parity & IST ablation plot
-│       ├── feature_parity_report.md             # Reconciled client parity report (100.00% match)
+│       ├── feature_parity_report.md             # Reconciled client parity & forensic mismatch audit
 │       ├── feature_parity_summary.csv           # Feature-by-feature parity statistics
 │       ├── data_quality_report.md               # 4-split data quality & null telemetry audit
 │       ├── data_quality_report.json             # Machine-readable data quality report
