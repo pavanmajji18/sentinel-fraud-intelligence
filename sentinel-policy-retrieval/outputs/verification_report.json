@@ -4,11 +4,9 @@
   "timestamp_utc": "2026-11-06T10:42:34Z",
   "qdrant_health": {
     "status": "HEALTHY",
-    "mode": "Live Qdrant Cluster (https://34a0fb6d-89a3-4179-8d7f-6628f2533475.eu-west-2-0.aws.cloud.qdrant.io)",
+    "mode": "Live Qdrant Cluster (https://<cluster-id>.<region>.aws.cloud.qdrant.io)",
     "ping_latency_ms": 851.71,
     "existing_collections": [
-      "pavan_data",
-      "pavan_data1",
       "sentinel_policy_corpus"
     ]
   },

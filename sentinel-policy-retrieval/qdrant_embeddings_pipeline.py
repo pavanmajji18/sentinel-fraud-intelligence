@@ -798,6 +798,21 @@ FILTERED_PLAYBOOK_QUERY: Dict[str, str] = {
 }
 
 
+def _sanitize_qdrant_url(qdrant_url: str) -> str:
+    """Mask cloud cluster hostnames while preserving local endpoints for public telemetry logs."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(qdrant_url)
+    host = (parsed.hostname or "").lower()
+    if not host or host in {"localhost", "127.0.0.1", "0.0.0.0", "qdrant"}:
+        return qdrant_url
+    scheme = parsed.scheme or "https"
+    port_suffix = f":{parsed.port}" if parsed.port else ""
+    if "cloud.qdrant.io" in host:
+        return f"{scheme}://<cluster-id>.<region>.aws.cloud.qdrant.io{port_suffix}"
+    return f"{scheme}://<redacted-qdrant-host>{port_suffix}"
+
+
 def connect_qdrant_engine(
     offline_mock: bool = False,
 ) -> Tuple[Any, str, Dict[str, Any]]:
@@ -808,6 +823,7 @@ def connect_qdrant_engine(
     """
     qdrant_url = os.getenv("QDRANT_URL", "").strip()
     qdrant_api_key = os.getenv("QDRANT_API_KEY", "").strip()
+    safe_qdrant_url = _sanitize_qdrant_url(qdrant_url)
 
     t0 = time.perf_counter()
     if not offline_mock and QDRANT_SDK_AVAILABLE and qdrant_url and "<" not in qdrant_url:
@@ -819,16 +835,19 @@ def connect_qdrant_engine(
             )
             collections_resp = client.get_collections()
             ping_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-            mode = f"Live Qdrant Cluster ({qdrant_url})"
+            mode = f"Live Qdrant Cluster ({safe_qdrant_url})"
+            sentinel_collections = [
+                c.name for c in collections_resp.collections if "sentinel" in c.name.lower()
+            ]
             health = {
                 "status": "HEALTHY",
                 "mode": mode,
                 "ping_latency_ms": ping_ms,
-                "existing_collections": [c.name for c in collections_resp.collections],
+                "existing_collections": sentinel_collections,
             }
             return client, mode, health
         except Exception as exc:
-            print(f"  [WARN] Live Qdrant connection to {qdrant_url} failed ({exc}); using In-Memory Qdrant Engine.")
+            print(f"  [WARN] Live Qdrant connection to {safe_qdrant_url} failed ({exc}); using In-Memory Qdrant Engine.")
 
     client = SentinelInMemoryQdrantClient(url="memory://sentinel-qdrant-local")
     collections_resp = client.get_collections()
