@@ -117,7 +117,7 @@ Given query vector `Q = (2, 4)` and candidate points `A = (2, 3)`, `B = (1, 2)`,
 
 ### 3.2 Complete 2D Comparison & Ranking Table
 
-| Point | Coords `(x, y)` | Dot (`Q · P`) | Norm `||P||₂` | Cosine `cos(θ)` | Angle `θ` | Cosine Rank | Euclidean `d_E` | Euclid Rank | Unit-L2 `d_E` | Unit-L2 Rank |
+| Point | Coords `(x, y)` | Dot (`Q · P`) | Norm `‖P‖₂` | Cosine `cos(θ)` | Angle `θ` | Cosine Rank | Euclidean `d_E` | Euclid Rank | Unit-L2 `d_E` | Unit-L2 Rank |
 | :--- | :--- | ---: | ---: | ---: | ---: | :---: | ---: | :---: | ---: | :---: |
 | **A** | `(2, 3)` | `16.0000` | `√13 ≈ 3.6056` | `0.992278` | `7.1250°` | **#2** | **`1.000000`** | **#1** | `0.124275` | **#2** |
 | **B** | `(1, 2)` | `10.0000` | `√5 ≈ 2.2361` | **`1.000000`** | **`0.0000°`** | **#1** | `2.236068` | **#3** | **`0.000000`** | **#1** |
@@ -170,9 +170,9 @@ Across all **450 policy chunks (`D = 3072`, FP32)** and **10 investigator querie
 
 | Verification Metric | Theoretical Target | Empirical Measured Value (FP32) | Gate Verdict |
 | :--- | :--- | :--- | :---: |
-| `max_i | ||v̂_i||₂ - 1.0 |` | `0.0` | `1.19e-07` (IEEE-754 FP32 epsilon) | **PASS** |
-| `max_{q,i} | cos(u, v_i) - (u · v_i) |` | `0.0` | `1.19e-07` | **PASS** |
-| `max_{q,i} | ||u - v_i||² - 2(1 - u · v_i) |` | `0.0` | `6.56e-07` | **PASS** |
+| `max_i │ ‖v̂_i‖₂ - 1.0 │` | `0.0` | `1.19e-07` (IEEE-754 FP32 epsilon) | **PASS** |
+| `max_{q,i} │ cos(u, v_i) - (u · v_i) │` | `0.0` | `1.19e-07` | **PASS** |
+| `max_{q,i} │ ‖u - v_i‖₂² - 2(1 - u · v_i) │` | `0.0` | `6.56e-07` | **PASS** |
 | Top-5 ID Ranking Agreement (`Cosine == Dot == Euclidean`) | `100%` (`10/10` queries) | **`100%` (`10/10` queries identical)** | **PASS** |
 
 ---
@@ -181,7 +181,7 @@ Across all **450 policy chunks (`D = 3072`, FP32)** and **10 investigator querie
 
 Because `gemini-embedding-2` vectors in `sentinel-policy-retrieval/outputs/embeddings_cache.npz` are already unit-normalized at API emission (`||v||₂ ≈ 1.0`), unnormalized vs. normalized rank divergence on this corpus is `0/10` (`unnormalized_cosine_vs_euclid_rank_divergences = 0`), empirically confirming the Stage 4 theorem in production data. Comparing the from-scratch NumPy brute-force engine against Qdrant (`Distance.COSINE` and `Distance.EUCLID`) across all 10 investigator queries verifies **100% Top-5 ID parity** and floating-point agreement within `2.75e-07`:
 
-| Query ID | Expected Signal | NumPy Cosine Top-5 IDs | Qdrant Cosine Top-5 IDs | Top-1 Cosine | Max Cos `|Δ|` | NumPy Euclid Top-5 IDs | Qdrant Euclid Top-5 IDs | Max Euc `|Δ|` |
+| Query ID | Expected Signal | NumPy Cosine Top-5 IDs | Qdrant Cosine Top-5 IDs | Top-1 Cosine | Max Cos `│Δ│` | NumPy Euclid Top-5 IDs | Qdrant Euclid Top-5 IDs | Max Euc `│Δ│` |
 | :--- | :--- | :--- | :--- | ---: | ---: | :--- | :--- | ---: |
 | **Q01** | `R01_NEW_DEVICE` | `[0, 20, 60, 70, 40]` | `[0, 20, 60, 70, 40]` | `0.8048` | `≤ 2.75e-07` | `[0, 20, 60, 70, 40]` | `[0, 20, 60, 70, 40]` | `≤ 5.26e-08` |
 | **Q02** | `R04_FAILED_ATTEMPTS` | `[52, 82, 12, 72, 62]` | `[52, 82, 12, 72, 62]` | `0.8071` | `≤ 2.75e-07` | `[52, 82, 12, 72, 62]` | `[52, 82, 12, 72, 62]` | `≤ 5.26e-08` |
