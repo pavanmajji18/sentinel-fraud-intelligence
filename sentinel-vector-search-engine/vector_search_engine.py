@@ -89,7 +89,7 @@ try:
 except ImportError:
     HAVE_QDRANT_CLIENT = False
 
-EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIMENSION", "3072"))
+EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIMENSION", os.getenv("SENTINEL_EMBEDDING_DIM", "3072")))
 QDRANT_URL = os.getenv("QDRANT_URL", "")
 QDRANT_API_KEY = os.getenv("QDRANT_API_KEY", "")
 QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION_NAME", "sentinel_policy_corpus")
@@ -638,6 +638,21 @@ class HNSWLayerGraphIndex:
         return top_ids, top_scores, eval_count
 
 
+def _sanitize_qdrant_url(qdrant_url: str) -> str:
+    """Mask cloud cluster hostnames while preserving local endpoints for telemetry logs."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(qdrant_url)
+    host = (parsed.hostname or "").lower()
+    if not host or host in {"localhost", "127.0.0.1", "0.0.0.0", "qdrant"}:
+        return qdrant_url
+    scheme = parsed.scheme or "https"
+    port_suffix = f":{parsed.port}" if parsed.port else ""
+    if "cloud.qdrant.io" in host:
+        return f"{scheme}://<cluster-id>.<region>.aws.cloud.qdrant.io{port_suffix}"
+    return f"{scheme}://<redacted-qdrant-host>{port_suffix}"
+
+
 class QdrantRetrievalAdapter:
     """
     Qdrant Adapter executing real vector retrieval queries across Distance.COSINE and Distance.EUCLID.
@@ -654,7 +669,8 @@ class QdrantRetrievalAdapter:
                 try:
                     self.client = QdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY, timeout=10.0)
                     self.client.get_collections()
-                    self.backend_mode = f"Live Qdrant Cloud Managed Cluster ({QDRANT_URL})"
+                    safe_url = _sanitize_qdrant_url(QDRANT_URL)
+                    self.backend_mode = f"Live Qdrant Cloud Managed Cluster ({safe_url})"
                 except Exception:
                     self.client = QdrantClient(":memory:")
             else:

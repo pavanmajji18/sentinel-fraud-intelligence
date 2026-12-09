@@ -73,7 +73,7 @@ Project SENTINEL is architected into 8 modular, independently testable engineeri
 | **3** | [**`sentinel-fraud-graph`**](./sentinel-fraud-graph/) | Neo4j 5.20, Cypher, APOC | Property-graph fraud ring detection, 2-hop shared-device contagion traversal, mule merchant cashout terminal identification | 24-node mule ring detected, 77.05% cashout fraud rate | [`execution_audit.json`](./sentinel-fraud-graph/outputs/graph_execution_audit.json) | [Cluster Graph](./sentinel-fraud-graph/outputs/suspicious_cluster_graph.png) |
 | **4** | [**`sentinel-feature-pipeline`**](./sentinel-feature-pipeline/) | Pandas, NumPy, Matplotlib, Seaborn, Psycopg2 | Point-in-time offline/online feature store, IST (`UTC+05:30`) diurnal cycle alignment, `FE-01` to `FE-10` & `R01` to `R08` derivation | 0 temporal leakage violations; 100% parity on deterministic features (`FE-01` Formula, `FE-03a`, `FE-04`, `FE-06`, `FE-07a`) + forensic stream-windowing parity audit | [`feature_parity.md`](./sentinel-feature-pipeline/outputs/feature_parity_report.md) | [Post 4 Showcase](./sentinel-feature-pipeline/outputs/linkedin_post4_feature_pipeline_showcase.png) • [Feature Diagnostics](./sentinel-feature-pipeline/outputs/feature_pipeline_diagnostics.png) |
 | **5** | [**`sentinel-policy-retrieval`**](./sentinel-policy-retrieval/) | Qdrant, Gemini Embeddings | Dense vector retrieval over 225 regulatory circulars, master directions, and fraud SOP playbooks with sliding-window chunking | **Hit@1 = 100%**, **Hit@3 = 100%**, **MRR@3 = 1.0000** | [`10_queries_benchmark.md`](./sentinel-policy-retrieval/outputs/policy_retrieval_10_queries_benchmark.md) | [Filtered Playbooks](./sentinel-policy-retrieval/outputs/payload_filtered_playbooks_results.json) |
-| **6** | [**`sentinel-vector-search-engine`**](./sentinel-vector-search-engine/) | NumPy, BLAS, Qdrant | Mathematical first-principles 3072-d vector search, unit-sphere L2 norm proof (`cos(u,v) == u . v`), HNSW scaling benchmarks | 100% Qdrant parity (`|Δ| = 0.00e+00`), 14.26x BLAS speedup | [`internals_audit.json`](./sentinel-vector-search-engine/outputs/vector_internals_verification_report.json) | [HNSW Benchmarks](./sentinel-vector-search-engine/outputs/vector_search_benchmarks.png) |
+| **6** | [**`sentinel-vector-search-engine`**](./sentinel-vector-search-engine/) | NumPy, BLAS, Qdrant | Mathematical first-principles 3072-d vector search, unit-sphere L2 norm proof (`||u - v||² = 2(1 - u · v)`), HNSW scaling benchmarks | 100% Qdrant parity (`|Δ| <= 2.75e-07`), 10.88x BLAS / 14.70x HNSW p50 speedup @ 10k | [`internals_audit.json`](./sentinel-vector-search-engine/outputs/vector_internals_verification_report.json) | [Post 6 Showcase](./sentinel-vector-search-engine/outputs/linkedin_post6_vector_search_showcase.png) • [HNSW Benchmarks](./sentinel-vector-search-engine/outputs/vector_search_benchmarks.png) |
 | **7** | [**`sentinel-rag-investigator`**](./sentinel-rag-investigator/) | FastAPI, Pydantic, Uvicorn | Real-time Polyglot RAG Assistant (`POST /explain`) orchestrating Postgres, Mongo, Neo4j, and Qdrant into grounded JSON cases | **p50 = 2.44 ms**, **p99 = 4.78 ms** (SLA <= 250 ms), 100% Grounding | [`hit_at_5_benchmark.md`](./sentinel-rag-investigator/outputs/hit_at_5_retrieval_benchmark.md) | [Polyglot Diagram](./sentinel-rag-investigator/architecture/polyglot_architecture_diagram.png) |
 | **8** | [**`sentinel_gpu_compute_sizing_and_granularity`** (`sentinel-gpu-compute-sizing`)](./sentinel-gpu-compute-sizing/) | PyTorch 2.2, CUDA, LoRA | Analytical FLOPs compute sizing (6ND vs 4ND), Tensor Core FP16/BF16 profiling, 2,800 TPS peak hardware allocation | **Cost <= Rs. 4.00 / 1k txns**, 2,800 TPS cluster sized | [`compute_sizing.json`](./sentinel-gpu-compute-sizing/outputs/compute_sizing_report.json) | [GPU Telemetry](./sentinel-gpu-compute-sizing/outputs/gpu_utilization_chart.png) |
 
@@ -347,11 +347,15 @@ sentinel-fraud-intelligence/
 ├── sentinel-vector-search-engine/               # Subsystem 6: 3072-d vector math, L2 proofs & HNSW benchmarks
 │   ├── vector_search_engine.py                  # Unit-norm geometry proof, BLAS matrix engine & HNSW benchmarks
 │   ├── scripts/
-│   │   └── sentinel_data_loader.py              # Canonical telemetry loader
+│   │   ├── sentinel_data_loader.py              # Canonical telemetry loader & DPDP privacy gate
+│   │   └── generate_linkedin_post6_visual.py    # LinkedIn Post 6/8 split-screen visual generator
+│   ├── tests/
+│   │   └── test_vector_search_engine.py         # Hermetic pytest suite (2D proof, L2 equivalence, Qdrant parity, HNSW)
 │   └── outputs/
-│       ├── vector_search_benchmarks.png         # O(N) linear scan vs O(log N) Qdrant HNSW scaling curves
+│       ├── linkedin_post6_vector_search_showcase.png # LinkedIn Post 6/8 split-screen visual showcase
+│       ├── vector_search_benchmarks.png         # O(ND) linear scan vs O(D log N) Qdrant HNSW scaling curves
 │       ├── 2d_vector_geometry.png               # 2D unit-circle geometric cosine equivalence proof
-│       └── vector_internals_verification_report.json # Exact cosine parity & BLAS speedup report
+│       └── vector_internals_verification_report.json # Exact cosine parity & HNSW benchmark report
 │
 │
 ├── sentinel-rag-investigator/                   # Subsystem 7: Real-time FastAPI RAG Assistant (POST /explain)
