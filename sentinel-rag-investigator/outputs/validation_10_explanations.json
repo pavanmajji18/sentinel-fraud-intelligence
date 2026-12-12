@@ -1,6 +1,7 @@
 {
   "service": "sentinel-investigator-assistant-rag",
   "validation_split": "validation",
+  "is_synthetic": true,
   "num_fraud_transactions": 5,
   "num_genuine_transactions": 5,
   "fraud_transaction_ids": [
@@ -19,9 +20,11 @@
   ],
   "grounding_pass_rate": 1.0,
   "schema_compliance_rate": 1.0,
-  "latency_p50_ms": 13.09,
-  "latency_p95_ms": 29.24,
-  "latency_p99_ms": 29.6,
+  "template_fallback_invocations": 10,
+  "fallback_rate": 1.0,
+  "latency_p50_ms": 15.75,
+  "latency_p95_ms": 34.1,
+  "latency_p99_ms": 37.39,
   "explanations": [
     {
       "transaction_id": "TX_0000824366",
@@ -45,7 +48,7 @@
         "R07_VELOCITY",
         "R08_HIGH_RISK_MCC"
       ],
-      "risk_summary": "Authorization TX_0000824366 by customer C_aa6af69a6eb24ddb at Synthetic Merchant 000836 (M_939c14f2a5450397, MCC=gift_cards) for Rs. 10399.38 (1039938 paise) via net_banking scored fraud_probability=0.9900 (CRITICAL) -> BLOCK. Triggered signals [R02_GEO_MISMATCH, R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R05_AMOUNT_SPIKE, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=12.42x, distance=1143.46 km, hour_of_day=00:00 IST, failed_transactions_24h=4, txn_count_last_1h=6, txn_amount_last_24h_paise=553896, account_age=663d. Neo4j 2-hop topology on device D_8b3240faa3a421bf shows isolated usage (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=0). Grounded in policy citations [DOC_PLAYBOOK_R08_008, DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R05_005].",
+      "risk_summary": "Authorization TX_0000824366 by customer C_aa6af69a6eb24ddb at Merchant_Gift_Cards_000836 (M_939c14f2a5450397, MCC=gift_cards) for Rs. 10399.38 (1039938 paise) via net_banking scored fraud_probability=0.9900 (CRITICAL) -> BLOCK. Triggered signals [R02_GEO_MISMATCH, R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R05_AMOUNT_SPIKE, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=12.42x, distance=1143.46 km, hour_of_day=00:00 IST, failed_transactions_24h=4, txn_count_last_1h=6, txn_amount_last_24h_paise=553896, account_age=663d. Neo4j 2-hop topology on device D_8b3240faa3a421bf shows isolated usage (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=0). Grounded in policy citations [DOC_PLAYBOOK_R08_008, DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R05_005].",
       "cited_sources": [
         {
           "document_id": "DOC_PLAYBOOK_R08_008",
@@ -132,7 +135,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 29.69
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 38.21
     },
     {
       "transaction_id": "TX_0000820522",
@@ -155,7 +160,7 @@
         "R07_VELOCITY",
         "R08_HIGH_RISK_MCC"
       ],
-      "risk_summary": "Authorization TX_0000820522 by customer C_8eec19aabfb178eb at Synthetic Merchant 001395 (M_b02e8eda8d814273, MCC=gaming) for Rs. 2426.62 (242662 paise) via UPI scored fraud_probability=0.8700 (CRITICAL) -> BLOCK. Triggered signals [R02_GEO_MISMATCH, R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=0.62x, distance=989.78 km, hour_of_day=01:00 IST, failed_transactions_24h=4, txn_count_last_1h=5, txn_amount_last_24h_paise=2263246, account_age=879d. Neo4j 2-hop topology on device D_f1964211f38c9ce8 shows isolated usage (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=0). Grounded in policy citations [DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R04_004, DOC_PLAYBOOK_R03_003].",
+      "risk_summary": "Authorization TX_0000820522 by customer C_8eec19aabfb178eb at Merchant_Gaming_001395 (M_b02e8eda8d814273, MCC=gaming) for Rs. 2426.62 (242662 paise) via UPI scored fraud_probability=0.8700 (CRITICAL) -> BLOCK. Triggered signals [R02_GEO_MISMATCH, R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=0.62x, distance=989.78 km, hour_of_day=01:00 IST, failed_transactions_24h=4, txn_count_last_1h=5, txn_amount_last_24h_paise=2263246, account_age=879d. Neo4j 2-hop topology on device D_f1964211f38c9ce8 shows isolated usage (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=0). Grounded in policy citations [DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R04_004, DOC_PLAYBOOK_R03_003].",
       "cited_sources": [
         {
           "document_id": "DOC_PLAYBOOK_R07_007",
@@ -242,7 +247,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 20.85
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 25.02
     },
     {
       "transaction_id": "TX_0000820650",
@@ -265,7 +272,7 @@
         "R07_VELOCITY",
         "R08_HIGH_RISK_MCC"
       ],
-      "risk_summary": "Authorization TX_0000820650 by customer C_d8a177c142724469 at Synthetic Merchant 001325 (M_1f72bf021524001b, MCC=gaming) for Rs. 1860.22 (186022 paise) via UPI scored fraud_probability=0.8700 (CRITICAL) -> BLOCK. Triggered signals [R02_GEO_MISMATCH, R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=2.05x, distance=1443.10 km, hour_of_day=03:00 IST, failed_transactions_24h=3, txn_count_last_1h=5, txn_amount_last_24h_paise=453415, account_age=729d. Neo4j 2-hop topology on device D_77eb177180cdbfe8 shows isolated usage (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=0). Grounded in policy citations [DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R04_004, DOC_PLAYBOOK_R03_003].",
+      "risk_summary": "Authorization TX_0000820650 by customer C_d8a177c142724469 at Merchant_Gaming_001325 (M_1f72bf021524001b, MCC=gaming) for Rs. 1860.22 (186022 paise) via UPI scored fraud_probability=0.8700 (CRITICAL) -> BLOCK. Triggered signals [R02_GEO_MISMATCH, R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=2.05x, distance=1443.10 km, hour_of_day=03:00 IST, failed_transactions_24h=3, txn_count_last_1h=5, txn_amount_last_24h_paise=453415, account_age=729d. Neo4j 2-hop topology on device D_77eb177180cdbfe8 shows isolated usage (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=0). Grounded in policy citations [DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R04_004, DOC_PLAYBOOK_R03_003].",
       "cited_sources": [
         {
           "document_id": "DOC_PLAYBOOK_R07_007",
@@ -352,7 +359,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 21.14
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 24.91
     },
     {
       "transaction_id": "TX_0000822376",
@@ -375,7 +384,7 @@
         "R07_VELOCITY",
         "R08_HIGH_RISK_MCC"
       ],
-      "risk_summary": "Authorization TX_0000822376 by customer C_17c759a5fe3cbc22 at Synthetic Merchant 000376 (M_66e12957a5165355, MCC=gift_cards) for Rs. 23381.14 (2338114 paise) via UPI scored fraud_probability=0.9900 (CRITICAL) -> BLOCK. Triggered signals [R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R05_AMOUNT_SPIKE, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=40.38x, distance=338.71 km, hour_of_day=01:00 IST, failed_transactions_24h=5, txn_count_last_1h=6, txn_amount_last_24h_paise=421843, account_age=1102d. Neo4j 2-hop topology on device D_cce35249c63cc628 shows isolated usage (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=0). Grounded in policy citations [DOC_PLAYBOOK_R08_008, DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R05_005].",
+      "risk_summary": "Authorization TX_0000822376 by customer C_17c759a5fe3cbc22 at Merchant_Gift_Cards_000376 (M_66e12957a5165355, MCC=gift_cards) for Rs. 23381.14 (2338114 paise) via UPI scored fraud_probability=0.9900 (CRITICAL) -> BLOCK. Triggered signals [R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R05_AMOUNT_SPIKE, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=40.38x, distance=338.71 km, hour_of_day=01:00 IST, failed_transactions_24h=5, txn_count_last_1h=6, txn_amount_last_24h_paise=421843, account_age=1102d. Neo4j 2-hop topology on device D_cce35249c63cc628 shows isolated usage (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=0). Grounded in policy citations [DOC_PLAYBOOK_R08_008, DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R05_005].",
       "cited_sources": [
         {
           "document_id": "DOC_PLAYBOOK_R08_008",
@@ -462,7 +471,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 28.7
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 29.07
     },
     {
       "transaction_id": "TX_0000824387",
@@ -485,7 +496,7 @@
         "R07_VELOCITY",
         "R08_HIGH_RISK_MCC"
       ],
-      "risk_summary": "Authorization TX_0000824387 by customer C_022129e2b64297d9 at Synthetic Merchant 001386 (M_2f00c2e4790731bd, MCC=gift_cards) for Rs. 333.59 (33359 paise) via card scored fraud_probability=0.9300 (CRITICAL) -> BLOCK. Triggered signals [R02_GEO_MISMATCH, R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=0.34x, distance=1422.85 km, hour_of_day=00:00 IST, failed_transactions_24h=3, txn_count_last_1h=5, txn_amount_last_24h_paise=738931, account_age=1083d. Neo4j 2-hop topology on device D_66b080d579d79a5f detected a shared-device ring (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=1). Grounded in policy citations [DOC_PLAYBOOK_R08_008, DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R04_004].",
+      "risk_summary": "Authorization TX_0000824387 by customer C_022129e2b64297d9 at Merchant_Gift_Cards_001386 (M_2f00c2e4790731bd, MCC=gift_cards) for Rs. 333.59 (33359 paise) via card scored fraud_probability=0.9300 (CRITICAL) -> BLOCK. Triggered signals [R02_GEO_MISMATCH, R03_ODD_HOUR, R04_FAILED_ATTEMPTS, R07_VELOCITY, R08_HIGH_RISK_MCC]: amount_to_avg_ratio=0.34x, distance=1422.85 km, hour_of_day=00:00 IST, failed_transactions_24h=3, txn_count_last_1h=5, txn_amount_last_24h_paise=738931, account_age=1083d. Neo4j 2-hop topology on device D_66b080d579d79a5f detected a shared-device ring (distinct_customers_per_device_7d=1, two_hop_fraud_exposure_count=1). Grounded in policy citations [DOC_PLAYBOOK_R08_008, DOC_PLAYBOOK_R07_007, DOC_PLAYBOOK_R04_004].",
       "cited_sources": [
         {
           "document_id": "DOC_PLAYBOOK_R08_008",
@@ -574,7 +585,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 23.41
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 28.81
     },
     {
       "transaction_id": "TX_0000819748",
@@ -591,7 +604,7 @@
       "risk_level": "LOW",
       "recommended_action": "ALLOW",
       "reason_codes_fired": [],
-      "risk_summary": "Genuine baseline authorization TX_0000819748 by customer C_cee6fcff467ff985 at Synthetic Merchant 000270 (M_772092f9d3bc8663, MCC=grocery) for Rs. 5939.52 (593952 paise) via card scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=1.68x, distance=0.00 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=1, account_age=948d, and Neo4j 2-hop device D_f5298fb9f80db1e3 has zero fraud contagion (distinct_customers_per_device_7d=1). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
+      "risk_summary": "Genuine baseline authorization TX_0000819748 by customer C_cee6fcff467ff985 at Merchant_Grocery_000270 (M_772092f9d3bc8663, MCC=grocery) for Rs. 5939.52 (593952 paise) via card scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=1.68x, distance=0.00 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=1, account_age=948d, and Neo4j 2-hop device D_f5298fb9f80db1e3 has zero fraud contagion (distinct_customers_per_device_7d=1). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
       "cited_sources": [
         {
           "document_id": "DOC_RBI_SLA_010",
@@ -678,7 +691,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 4.48
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 5.83
     },
     {
       "transaction_id": "TX_0000819758",
@@ -695,7 +710,7 @@
       "risk_level": "LOW",
       "recommended_action": "ALLOW",
       "reason_codes_fired": [],
-      "risk_summary": "Genuine baseline authorization TX_0000819758 by customer C_5dc928ca8fcf1763 at Synthetic Merchant 000642 (M_93d00213a95ebf86, MCC=education) for Rs. 8726.02 (872602 paise) via UPI scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=1.05x, distance=235.06 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=0, account_age=627d, and Neo4j 2-hop device D_0bdc69c02a4a7e20 has zero fraud contagion (distinct_customers_per_device_7d=0). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
+      "risk_summary": "Genuine baseline authorization TX_0000819758 by customer C_5dc928ca8fcf1763 at Merchant_Education_000642 (M_93d00213a95ebf86, MCC=education) for Rs. 8726.02 (872602 paise) via UPI scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=1.05x, distance=235.06 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=0, account_age=627d, and Neo4j 2-hop device D_0bdc69c02a4a7e20 has zero fraud contagion (distinct_customers_per_device_7d=0). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
       "cited_sources": [
         {
           "document_id": "DOC_RBI_SLA_010",
@@ -782,7 +797,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 4.64
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 5.68
     },
     {
       "transaction_id": "TX_0000819761",
@@ -799,7 +816,7 @@
       "risk_level": "LOW",
       "recommended_action": "ALLOW",
       "reason_codes_fired": [],
-      "risk_summary": "Genuine baseline authorization TX_0000819761 by customer C_61ddced77367e031 at Synthetic Merchant 001829 (M_1e29d663cd22aba5, MCC=other) for Rs. 411.18 (41118 paise) via net_banking scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=0.60x, distance=290.59 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=0, account_age=520d, and Neo4j 2-hop device D_3951260b2ab57bdb has zero fraud contagion (distinct_customers_per_device_7d=1). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
+      "risk_summary": "Genuine baseline authorization TX_0000819761 by customer C_61ddced77367e031 at Merchant_Other_001829 (M_1e29d663cd22aba5, MCC=other) for Rs. 411.18 (41118 paise) via net_banking scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=0.60x, distance=290.59 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=0, account_age=520d, and Neo4j 2-hop device D_3951260b2ab57bdb has zero fraud contagion (distinct_customers_per_device_7d=1). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
       "cited_sources": [
         {
           "document_id": "DOC_RBI_SLA_010",
@@ -886,7 +903,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 4.14
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 5.24
     },
     {
       "transaction_id": "TX_0000819763",
@@ -903,7 +922,7 @@
       "risk_level": "LOW",
       "recommended_action": "ALLOW",
       "reason_codes_fired": [],
-      "risk_summary": "Genuine baseline authorization TX_0000819763 by customer C_5dc928ca8fcf1763 at Synthetic Merchant 000642 (M_93d00213a95ebf86, MCC=education) for Rs. 1348.73 (134873 paise) via UPI scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=0.16x, distance=235.06 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=1, account_age=627d, and Neo4j 2-hop device D_0bdc69c02a4a7e20 has zero fraud contagion (distinct_customers_per_device_7d=1). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
+      "risk_summary": "Genuine baseline authorization TX_0000819763 by customer C_5dc928ca8fcf1763 at Merchant_Education_000642 (M_93d00213a95ebf86, MCC=education) for Rs. 1348.73 (134873 paise) via UPI scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=0.16x, distance=235.06 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=1, account_age=627d, and Neo4j 2-hop device D_0bdc69c02a4a7e20 has zero fraud contagion (distinct_customers_per_device_7d=1). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
       "cited_sources": [
         {
           "document_id": "DOC_RBI_SLA_010",
@@ -990,7 +1009,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 4.46
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 6.59
     },
     {
       "transaction_id": "TX_0000819764",
@@ -1007,7 +1028,7 @@
       "risk_level": "LOW",
       "recommended_action": "ALLOW",
       "reason_codes_fired": [],
-      "risk_summary": "Genuine baseline authorization TX_0000819764 by customer C_86b60d0908a048ea at Synthetic Merchant 000407 (M_4d9e23aa2cb7fb8a, MCC=quick_commerce) for Rs. 361.76 (36176 paise) via card scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=0.14x, distance=235.06 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=0, account_age=835d, and Neo4j 2-hop device D_2ee2192d9de757b8 has zero fraud contagion (distinct_customers_per_device_7d=0). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
+      "risk_summary": "Genuine baseline authorization TX_0000819764 by customer C_86b60d0908a048ea at Merchant_Quick_Commerce_000407 (M_4d9e23aa2cb7fb8a, MCC=quick_commerce) for Rs. 361.76 (36176 paise) via card scored fraud_probability=0.0400 (LOW) -> ALLOW. Zero risk flags fired (reason_codes=[]): amount_to_avg_ratio=0.14x, distance=235.06 km, hour_of_day=18:00 IST, failed_transactions_24h=0, txn_count_last_1h=0, account_age=835d, and Neo4j 2-hop device D_2ee2192d9de757b8 has zero fraud contagion (distinct_customers_per_device_7d=0). Verified against [DOC_RBI_SLA_010, DOC_RBI_CIRCULARS_214, DOC_RBI_CIRCULARS_142].",
       "cited_sources": [
         {
           "document_id": "DOC_RBI_SLA_010",
@@ -1094,7 +1115,9 @@
         "zero_pii_leakage": true,
         "all_passed": true
       },
-      "latency_ms": 5.33
+      "used_template_fallback": true,
+      "is_synthetic": true,
+      "latency_ms": 5.9
     }
   ]
 }

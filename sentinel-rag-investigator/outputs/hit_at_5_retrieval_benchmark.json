@@ -28,7 +28,7 @@
         "DOC_PLAYBOOKS_157",
         "DOC_PLAYBOOKS_133"
       ],
-      "latency_ms": 5.08
+      "latency_ms": 5.27
     },
     {
       "query_id": "Q02",
@@ -48,7 +48,7 @@
         "DOC_PLAYBOOKS_158",
         "DOC_PLAYBOOKS_062"
       ],
-      "latency_ms": 5.23
+      "latency_ms": 4.95
     },
     {
       "query_id": "Q03",
@@ -68,7 +68,7 @@
         "DOC_PLAYBOOKS_159",
         "DOC_PLAYBOOKS_111"
       ],
-      "latency_ms": 5.77
+      "latency_ms": 4.34
     },
     {
       "query_id": "Q04",
@@ -88,7 +88,7 @@
         "DOC_PLAYBOOKS_124",
         "DOC_PLAYBOOKS_184"
       ],
-      "latency_ms": 5.13
+      "latency_ms": 4.93
     },
     {
       "query_id": "Q05",
@@ -108,7 +108,7 @@
         "DOC_PLAYBOOKS_053",
         "DOC_PLAYBOOKS_101"
       ],
-      "latency_ms": 4.79
+      "latency_ms": 4.95
     },
     {
       "query_id": "Q06",
@@ -128,7 +128,7 @@
         "DOC_PLAYBOOKS_126",
         "DOC_PLAYBOOKS_198"
       ],
-      "latency_ms": 4.71
+      "latency_ms": 4.89
     },
     {
       "query_id": "Q07",
@@ -148,7 +148,7 @@
         "DOC_PLAYBOOKS_055",
         "DOC_PLAYBOOKS_103"
       ],
-      "latency_ms": 5.08
+      "latency_ms": 4.66
     },
     {
       "query_id": "Q08",
@@ -168,7 +168,7 @@
         "DOC_PLAYBOOKS_104",
         "DOC_PLAYBOOKS_200"
       ],
-      "latency_ms": 5.57
+      "latency_ms": 4.99
     },
     {
       "query_id": "Q09",
@@ -188,7 +188,7 @@
         "DOC_NPCI_GUIDELINES_045",
         "DOC_NPCI_GUIDELINES_117"
       ],
-      "latency_ms": 5.23
+      "latency_ms": 4.94
     },
     {
       "query_id": "Q10",
@@ -208,7 +208,7 @@
         "DOC_RBI_CIRCULARS_070",
         "DOC_RBI_CIRCULARS_094"
       ],
-      "latency_ms": 5.18
+      "latency_ms": 4.47
     }
   ]
 }

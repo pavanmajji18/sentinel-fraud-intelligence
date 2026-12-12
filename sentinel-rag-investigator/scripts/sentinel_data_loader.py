@@ -22,7 +22,7 @@ import random
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -128,14 +128,101 @@ def assign_reason_codes(
     return codes
 
 
-def enforce_data_privacy_guardrails(tables: Dict[str, pd.DataFrame]) -> Dict[str, Any]:
+_RAW_PII_TEXT_PATTERNS = [
+    re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+    re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b"),
+    re.compile(r"\b\d{4}\s\d{4}\s\d{4}\b"),
+    re.compile(r"(?:\+91[-\s]?)[6-9]\d{9}\b"),
+]
+_LOCAL_PATH_PATTERN = re.compile(
+    r"(?:/Users/[A-Za-z0-9_.-]+|/home/[A-Za-z0-9_.-]+|[A-Za-z]:(?:\\\\|\\|/)(?:Users|Euron)(?:\\\\|\\|/))"
+)
+
+
+def _normalize_merchant_synthetic_name(raw_name: str, mcc: str, merchant_id: str) -> str:
+    """Normalize merchant display names to client-agnostic `Merchant_<MCC>_<id>` format."""
+    mcc_clean = re.sub(r"[^A-Za-z0-9]+", "_", str(mcc or "retail").strip()).strip("_").title()
+    m_synth = re.match(r"^Synthetic\s+Merchant\s+(\d+)$", raw_name.strip(), re.IGNORECASE)
+    if m_synth:
+        return f"Merchant_{mcc_clean}_{m_synth.group(1)}"
+    cleaned = re.sub(r"^[A-Za-z]+_", "Merchant_", raw_name.strip())
+    if re.match(r"^Merchant_[A-Za-z0-9_]+$", cleaned):
+        return cleaned
+    suffix = hashlib.md5(f"{merchant_id}:{raw_name}".encode()).hexdigest()[:6]
+    return f"Merchant_{mcc_clean}_{suffix}"
+
+
+def _enforce_runtime_payload_privacy(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Validate and sanitize a runtime prompt-context or serialized API payload dictionary
+    against DPDP Act 2023 & PCI-DSS v4.0 rules before LLM dispatch or response egress.
+    """
+    redacted_fields: List[str] = []
+
+    def _scan_and_scrub(obj: Any, path: str) -> None:
+        if isinstance(obj, dict):
+            for key in list(obj.keys()):
+                if str(key).lower() in FORBIDDEN_PII_COLUMNS:
+                    del obj[key]
+                    redacted_fields.append(f"{path}.{key}".lstrip("."))
+                else:
+                    _scan_and_scrub(obj[key], f"{path}.{key}".lstrip("."))
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                _scan_and_scrub(item, f"{path}[{idx}]")
+
+    _scan_and_scrub(payload, "")
+
+    cid = payload.get("customer_id")
+    mid = payload.get("merchant_id")
+    did = payload.get("device_id")
+    if cid is not None:
+        assert str(cid).startswith("C_"), f"Untokenized customer_id detected: {cid}"
+    if mid is not None:
+        assert str(mid).startswith("M_"), f"Untokenized merchant_id detected: {mid}"
+    if did is not None:
+        assert str(did).startswith("D_"), f"Untokenized device_id detected: {did}"
+    if "is_synthetic" in payload:
+        assert payload["is_synthetic"] is True, "Non-synthetic runtime payload detected!"
+
+    # Check non-policy prose fields (prompt_text, risk_summary) for raw PII leaks or local paths
+    pii_leak_detected = False
+    for text_key in ("prompt_text", "risk_summary"):
+        val = payload.get(text_key)
+        if not isinstance(val, str):
+            continue
+        low = val.lower()
+        if any(re.search(rf"\b{re.escape(col)}\b", low) for col in FORBIDDEN_PII_COLUMNS):
+            pii_leak_detected = True
+        if any(pat.search(val) for pat in _RAW_PII_TEXT_PATTERNS):
+            pii_leak_detected = True
+        if _LOCAL_PATH_PATTERN.search(val):
+            pii_leak_detected = True
+
+    assert not pii_leak_detected, "DPDP/PCI-DSS guardrail blocked raw PII or local path in payload."
+    return {
+        "compliance_standard": "DPDP Act 2023 & PCI-DSS v4.0 Data Minimization",
+        "forbidden_pii_columns_checked": len(FORBIDDEN_PII_COLUMNS),
+        "redacted_fields": redacted_fields,
+        "tokenized_entities_verified": True,
+        "zero_pii_leakage": True,
+    }
+
+
+def enforce_data_privacy_guardrails(
+    data: Union[Dict[str, pd.DataFrame], Dict[str, Any]],
+) -> Dict[str, Any]:
     """
     Enforce DPDP Act 2023 & PCI-DSS v4.0 data-minimization and client-anonymization rules:
-      1. Drop or reject any forbidden raw PII columns if present in an external table.
-      2. Scrub any legacy client brand prefixes in merchant synthetic names (`Merchant_<MCC>_<id>`).
+      1. Drop or reject any forbidden raw PII columns if present in tables or runtime payloads.
+      2. Scrub any legacy client brand or generic prefixes into `Merchant_<MCC>_<id>`.
       3. Verify that 100% of primary entity IDs (`customer_id`, `merchant_id`, `device_id`)
          use tokenized pseudonymous format (`C_*`, `M_*`, `D_*`) and `is_synthetic == True`.
     """
+    if not data or not all(isinstance(v, pd.DataFrame) for v in data.values()):
+        return _enforce_runtime_payload_privacy(data)
+
+    tables: Dict[str, pd.DataFrame] = data
     redacted_columns: List[str] = []
     for table_name, df in tables.items():
         found_pii = [c for c in df.columns if c.lower() in FORBIDDEN_PII_COLUMNS]
@@ -148,10 +235,14 @@ def enforce_data_privacy_guardrails(tables: Dict[str, pd.DataFrame]) -> Dict[str
             )
 
     if "merchants" in tables and "synthetic_name" in tables["merchants"].columns:
-        tables["merchants"]["synthetic_name"] = (
-            tables["merchants"]["synthetic_name"]
-            .astype(str)
-            .apply(lambda s: re.sub(r"^[A-Za-z]+_", "Merchant_", s))
+        merchants_df = tables["merchants"]
+        merchants_df["synthetic_name"] = merchants_df.apply(
+            lambda r: _normalize_merchant_synthetic_name(
+                str(r.get("synthetic_name", "")),
+                str(r.get("merchant_category", "retail")),
+                str(r.get("merchant_id", "")),
+            ),
+            axis=1,
         )
 
     cust_ids = tables["customers"]["customer_id"].astype(str)

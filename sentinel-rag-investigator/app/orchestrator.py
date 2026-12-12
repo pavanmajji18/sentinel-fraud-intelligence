@@ -23,7 +23,41 @@ import numpy as np
 import pandas as pd
 
 from app.policy_corpus import EMBEDDING_DIM, QdrantPolicyRetriever
-from scripts.sentinel_data_loader import FORBIDDEN_PII_COLUMNS, load_sentinel_tables
+from scripts.sentinel_data_loader import (
+    FORBIDDEN_PII_COLUMNS,
+    enforce_data_privacy_guardrails,
+    load_sentinel_tables,
+)
+
+
+def _clean_opt_float(val: Any) -> Optional[float]:
+    if val is None or pd.isna(val):
+        return None
+    return float(val)
+
+
+def _clean_opt_bool(val: Any) -> Optional[bool]:
+    if val is None or pd.isna(val):
+        return None
+    return bool(val)
+
+
+def _extract_grounded_llm_summary(
+    raw_content: str, tid: str, cid: str, mid: str, amt_paise: int
+) -> Optional[str]:
+    """Parse JSON from an LLM response and verify strict entity and paise grounding."""
+    cleaned = raw_content.strip()
+    if cleaned.startswith("```json"):
+        cleaned = cleaned[7:]
+    elif cleaned.startswith("```"):
+        cleaned = cleaned[3:]
+    if cleaned.endswith("```"):
+        cleaned = cleaned[:-3]
+    parsed = json.loads(cleaned.strip())
+    llm_summary = str(parsed.get("risk_summary", "")).strip()
+    if tid in llm_summary and str(amt_paise) in llm_summary and cid in llm_summary and mid in llm_summary:
+        return llm_summary
+    return None
 
 REASON_TO_DOC_ID = {
     "R01_NEW_DEVICE": "DOC_PLAYBOOK_R01_001",
@@ -158,7 +192,7 @@ class SentinelInvestigatorOrchestrator:
 
         # Neo4j Graph Connection (Store 2)
         self.neo4j_driver = None
-        self.neo4j_db = os.getenv("NEO4J_DATABASE", "3106f5af")
+        self.neo4j_db = os.getenv("NEO4J_DATABASE", "neo4j")
         if not self.force_offline and os.getenv("NEO4J_URI"):
             try:
                 from neo4j import GraphDatabase
@@ -187,8 +221,9 @@ class SentinelInvestigatorOrchestrator:
         # LLM Synthesis Gateway
         self.euri_api_key = "" if self.force_offline else os.getenv("EURI_API_KEY", "")
         self.euri_base_url = os.getenv("EURI_BASE_URL", "https://api.euron.one/api/v1/euri")
-        self.euri_chat_model = os.getenv("EURI_CHAT_MODEL", "euri-chat-fast")
+        self.euri_chat_model = os.getenv("EURI_CHAT_MODEL", "gemini-2.5-flash")
         self.gemini_api_key = "" if self.force_offline else os.getenv("GEMINI_API_KEY", "")
+        self.gemini_chat_model = os.getenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash")
 
         # Precompute 2-hop graph adjacency indexes (used when Neo4j Bolt is offline or as fast cache)
         self._build_graph_index()
@@ -253,7 +288,7 @@ class SentinelInvestigatorOrchestrator:
                 mid,
                 {
                     "merchant_id": mid,
-                    "synthetic_name": f"Merchant_{str(tx.get('merchant_category', 'Retail')).title()}",
+                    "synthetic_name": f"Merchant_{str(tx.get('merchant_category', 'Retail')).title()}_000",
                     "merchant_category": str(tx.get("merchant_category", "retail")),
                     "merchant_location": tx.get("merchant_location", "{}"),
                     "is_synthetic": True,
@@ -493,65 +528,105 @@ class SentinelInvestigatorOrchestrator:
         top_doc_ids = [c["document_id"] for c in cited_sources[:3]]
         citations_inline = ", ".join(top_doc_ids)
 
-        # Attempt real LLM Synthesis via Euron EURI Gateway / Gemini
-        if not self.force_offline and self.euri_api_key and "<REDACTED" not in self.euri_api_key:
-            try:
-                import requests
+        # Enforce DPDP Act 2023 & PCI-DSS v4.0 guardrails prior to prompt construction
+        prompt_context = {
+            "transaction_id": tid,
+            "customer_id": cid,
+            "merchant_id": mid,
+            "device_id": graph_ctx["device_id"],
+            "merchant_name": merch_name,
+            "is_synthetic": bool(tx.get("is_synthetic", True)),
+        }
+        enforce_data_privacy_guardrails(prompt_context)
 
-                prompt = (
-                    f"You are Project SENTINEL's Senior Payment Fraud Investigator AI Assistant.\n"
-                    f"Analyze this authorization context:\n"
-                    f"- Transaction ID: {tid}\n"
-                    f"- Customer ID: {cid}\n"
-                    f"- Merchant ID: {mid} ({merch_name}, MCC={mcc})\n"
-                    f"- Amount: Rs. {amt_inr:.2f} ({amt_paise} paise) via {channel}\n"
-                    f"- Fraud Probability: {fraud_prob:.4f} ({risk_level}) -> Action: {recommended_action}\n"
-                    f"- Reason Codes Fired: {', '.join(reason_codes) if reason_codes else 'None'}\n"
-                    f"- Feature Signals: amount_to_avg_ratio={ratio_str}, distance={dist_str}, "
-                    f"hour_of_day={hour_ist:02d}:00 IST, failed_transactions_24h={failed_24h}, "
-                    f"txn_count_last_1h={txn_1h}, txn_amount_last_24h_paise={txn_24h_paise}, account_age={acct_age}d\n"
-                    f"- Neo4j 2-Hop Graph: Device {did}, distinct_customers_7d={graph_ctx['distinct_customers_per_device_7d']}, "
-                    f"shared_ring={graph_ctx['shared_device_ring_detected']}, "
-                    f"two_hop_fraud_count={graph_ctx['two_hop_fraud_exposure_count']}\n"
-                    f"- Retrieved Authoritative Policies: {citations_inline}\n\n"
-                    f"Return strictly valid JSON only with keys:\n"
-                    f"{{\n"
-                    f'  "risk_summary": "Comprehensive narrative citing {tid}, customer {cid}, merchant {mid}, '
-                    f'{amt_paise} paise, anomaly signals, Neo4j device topology, and grounded in policy [{citations_inline}].",\n'
-                    f'  "reason_codes_fired": {json.dumps(reason_codes)},\n'
-                    f'  "recommended_action": "{recommended_action}",\n'
-                    f'  "cited_sources": {json.dumps(top_doc_ids)}\n'
-                    f"}}"
-                )
+        prompt = (
+            f"You are Project SENTINEL's Senior Payment Fraud Investigator AI Assistant.\n"
+            f"Analyze this authorization context:\n"
+            f"- Transaction ID: {tid}\n"
+            f"- Customer ID: {cid}\n"
+            f"- Merchant ID: {mid} ({merch_name}, MCC={mcc})\n"
+            f"- Amount: Rs. {amt_inr:.2f} ({amt_paise} paise) via {channel}\n"
+            f"- Fraud Probability: {fraud_prob:.4f} ({risk_level}) -> Action: {recommended_action}\n"
+            f"- Reason Codes Fired: {', '.join(reason_codes) if reason_codes else 'None'}\n"
+            f"- Feature Signals: amount_to_avg_ratio={ratio_str}, distance={dist_str}, "
+            f"hour_of_day={hour_ist:02d}:00 IST, failed_transactions_24h={failed_24h}, "
+            f"txn_count_last_1h={txn_1h}, txn_amount_last_24h_paise={txn_24h_paise}, account_age={acct_age}d\n"
+            f"- Neo4j 2-Hop Graph: Device {did}, distinct_customers_7d={graph_ctx['distinct_customers_per_device_7d']}, "
+            f"shared_ring={graph_ctx['shared_device_ring_detected']}, "
+            f"two_hop_fraud_count={graph_ctx['two_hop_fraud_exposure_count']}\n"
+            f"- Retrieved Authoritative Policies: {citations_inline}\n\n"
+            f"Return strictly valid JSON only with keys:\n"
+            f"{{\n"
+            f'  "risk_summary": "Comprehensive narrative citing {tid}, customer {cid}, merchant {mid}, '
+            f'{amt_paise} paise, anomaly signals, Neo4j device topology, and grounded in policy [{citations_inline}].",\n'
+            f'  "reason_codes_fired": {json.dumps(reason_codes)},\n'
+            f'  "recommended_action": "{recommended_action}",\n'
+            f'  "cited_sources": {json.dumps(top_doc_ids)}\n'
+            f"}}"
+        )
+        enforce_data_privacy_guardrails({"prompt_text": prompt})
 
-                resp = requests.post(
-                    f"{self.euri_base_url.rstrip('/')}/chat/completions",
-                    headers={"Authorization": f"Bearer {self.euri_api_key}", "Content-Type": "application/json"},
-                    json={
-                        "model": self.euri_chat_model,
-                        "messages": [
-                            {"role": "system", "content": "You are a professional fraud intelligence investigator. Return valid JSON only."},
-                            {"role": "user", "content": prompt},
-                        ],
-                        "temperature": 0.1,
-                        "max_tokens": 800,
-                    },
-                    timeout=10,
-                )
-                if resp.status_code == 200:
-                    raw_content = resp.json()["choices"][0]["message"]["content"].strip()
-                    if raw_content.startswith("```json"):
-                        raw_content = raw_content[7:]
-                    if raw_content.endswith("```"):
-                        raw_content = raw_content[:-3]
-                    parsed = json.loads(raw_content.strip())
-                    llm_summary = parsed.get("risk_summary", "").strip()
-                    # Ensure strict numeric and entity grounding
-                    if tid in llm_summary and str(amt_paise) in llm_summary and cid in llm_summary:
-                        return llm_summary, False
-            except Exception:
-                pass
+        # Attempt real LLM Synthesis via Primary Euron EURI Gateway, then Secondary Gemini 2.5 Flash
+        if not self.force_offline:
+            if self.euri_api_key and "<REDACTED" not in self.euri_api_key:
+                try:
+                    import requests
 
+                    resp = requests.post(
+                        f"{self.euri_base_url.rstrip('/')}/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {self.euri_api_key}",
+                            "Content-Type": "application/json",
+                        },
+                        json={
+                            "model": self.euri_chat_model,
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "You are a professional fraud intelligence investigator. Return valid JSON only.",
+                                },
+                                {"role": "user", "content": prompt},
+                            ],
+                            "temperature": 0.1,
+                            "max_tokens": 800,
+                        },
+                        timeout=10,
+                    )
+                    if resp.status_code == 200:
+                        raw_content = resp.json()["choices"][0]["message"]["content"]
+                        llm_summary = _extract_grounded_llm_summary(raw_content, tid, cid, mid, amt_paise)
+                        if llm_summary:
+                            return llm_summary, False
+                except Exception:
+                    pass
+
+            if self.gemini_api_key and "<REDACTED" not in self.gemini_api_key:
+                try:
+                    import requests
+
+                    gemini_url = (
+                        f"https://generativelanguage.googleapis.com/v1beta/models/"
+                        f"{self.gemini_chat_model}:generateContent?key={self.gemini_api_key}"
+                    )
+                    resp = requests.post(
+                        gemini_url,
+                        headers={"Content-Type": "application/json"},
+                        json={
+                            "contents": [{"parts": [{"text": prompt}]}],
+                            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 800},
+                        },
+                        timeout=10,
+                    )
+                    if resp.status_code == 200:
+                        cands = resp.json().get("candidates", [])
+                        raw_content = cands[0]["content"]["parts"][0]["text"] if cands else ""
+                        llm_summary = _extract_grounded_llm_summary(raw_content, tid, cid, mid, amt_paise)
+                        if llm_summary:
+                            return llm_summary, False
+                except Exception:
+                    pass
+
+        # FR-API-06 Deterministic Template Fallback (when offline or LLM unavailable/ungrounded)
         if reason_codes or graph_ctx["shared_device_ring_detected"]:
             codes_str = ", ".join(reason_codes) if reason_codes else "GRAPH_MULE_RING"
             ring_clause = (
@@ -584,7 +659,7 @@ class SentinelInvestigatorOrchestrator:
                 f"Verified against [{citations_inline}]."
             )
 
-        return summary, False
+        return summary, True
 
     def verify_grounding_and_privacy(
         self, payload: Dict[str, Any], store1: Dict[str, Any]
@@ -594,10 +669,11 @@ class SentinelInvestigatorOrchestrator:
           1. 100% JSON schema compliance (all required keys, valid enums, probability in [0, 1]).
           2. Numeric & entity grounding (transaction_id, customer_id, merchant_id, amount_paise,
              reason_codes, and cited document_ids appear faithfully without hallucinated IDs).
-          3. Zero raw PII leakage (DPDP Act 2023 & PCI-DSS v4.0 check).
+          3. Zero raw PII leakage (DPDP Act 2023 & PCI-DSS v4.0 check via enforce_data_privacy_guardrails).
         """
         tx = store1["transaction"]
         summary = str(payload.get("risk_summary", ""))
+        privacy_res = enforce_data_privacy_guardrails(payload)
 
         checks = {
             "transaction_id_grounded": str(tx["transaction_id"]) in summary,
@@ -611,8 +687,12 @@ class SentinelInvestigatorOrchestrator:
             "probability_in_bounds": 0.0 <= float(payload["fraud_probability"]) <= 1.0,
             "valid_risk_level": payload["risk_level"] in {"LOW", "MEDIUM", "HIGH", "CRITICAL"},
             "valid_recommended_action": payload["recommended_action"] in {"ALLOW", "REVIEW", "BLOCK"},
-            "zero_pii_leakage": not any(
-                pii_col in summary.lower() for pii_col in FORBIDDEN_PII_COLUMNS
+            "zero_pii_leakage": bool(
+                privacy_res["zero_pii_leakage"]
+                and not any(
+                    re.search(rf"\b{re.escape(pii_col)}\b", summary.lower())
+                    for pii_col in FORBIDDEN_PII_COLUMNS
+                )
             ),
         }
         checks["all_passed"] = all(checks.values())
@@ -649,12 +729,14 @@ class SentinelInvestigatorOrchestrator:
             "cited_sources": cited_sources,
             "graph_context": graph_ctx,
             "feature_snapshot": {
-                "amount_to_avg_ratio": store1["features"].get("amount_to_avg_ratio"),
-                "is_new_device": store1["features"].get("is_new_device"),
-                "customer_merchant_distance_km": store1["features"].get(
-                    "customer_merchant_distance_km"
+                "amount_to_avg_ratio": _clean_opt_float(
+                    store1["features"].get("amount_to_avg_ratio")
                 ),
-                "is_new_city": store1["features"].get("is_new_city"),
+                "is_new_device": _clean_opt_bool(store1["features"].get("is_new_device")),
+                "customer_merchant_distance_km": _clean_opt_float(
+                    store1["features"].get("customer_merchant_distance_km")
+                ),
+                "is_new_city": _clean_opt_bool(store1["features"].get("is_new_city")),
                 "hour_of_day": int(store1["features"].get("hour_of_day", 0)),
                 "is_night": bool(store1["features"].get("is_night", False)),
                 "has_recent_failures": bool(store1["features"].get("has_recent_failures", False)),
@@ -667,9 +749,12 @@ class SentinelInvestigatorOrchestrator:
                 "combined_risk_flags": int(store1["features"].get("combined_risk_flags", 0)),
             },
             "grounding_verification": {},
+            "used_template_fallback": used_fallback,
+            "is_synthetic": bool(store1["transaction"].get("is_synthetic", True)),
             "latency_ms": latency_ms,
         }
 
+        # Enforce DPDP Act 2023 & PCI-DSS v4.0 guardrails prior to response serialization
         grounding = self.verify_grounding_and_privacy(response_payload, store1)
         response_payload["grounding_verification"] = grounding
 

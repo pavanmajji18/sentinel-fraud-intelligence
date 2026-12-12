@@ -43,7 +43,7 @@ flowchart TD
     end
 
     subgraph Orchestration["3. Real-Time RAG Investigator Service (POST /explain)"]
-        PG & Mongo & Neo & Qdrant --> Orch["SentinelInvestigatorOrchestrator\nParallel 4-Store Context Hydration\np50 <= 2.44 ms | p99 <= 4.78 ms"]
+        PG & Mongo & Neo & Qdrant --> Orch["SentinelInvestigatorOrchestrator\nParallel 4-Store Context Hydration\np50 = 15.75 ms | p99 = 37.39 ms"]
         Orch --> LLM["Dual-Gateway RAG Synthesizer\nLLM Gateway / Gemini 2.5 Flash\nStrict Pydantic JSON Grounding"]
         LLM --> Decision{"Risk Tiering & Gate"}
         Decision -->|Prob >= 0.85| Block["BLOCK (Critical Fraud Ring)"]
@@ -74,7 +74,7 @@ Project SENTINEL is architected into 8 modular, independently testable engineeri
 | **4** | [**`sentinel-feature-pipeline`**](./sentinel-feature-pipeline/) | Pandas, NumPy, Matplotlib, Seaborn, Psycopg2 | Point-in-time offline/online feature store, IST (`UTC+05:30`) diurnal cycle alignment, `FE-01` to `FE-10` & `R01` to `R08` derivation | 0 temporal leakage violations; 100% parity on deterministic features (`FE-01` Formula, `FE-03a`, `FE-04`, `FE-06`, `FE-07a`) + forensic stream-windowing parity audit | [`feature_parity.md`](./sentinel-feature-pipeline/outputs/feature_parity_report.md) | [Post 4 Showcase](./sentinel-feature-pipeline/outputs/linkedin_post4_feature_pipeline_showcase.png) • [Feature Diagnostics](./sentinel-feature-pipeline/outputs/feature_pipeline_diagnostics.png) |
 | **5** | [**`sentinel-policy-retrieval`**](./sentinel-policy-retrieval/) | Qdrant, Gemini Embeddings | Dense vector retrieval over 225 regulatory circulars, master directions, and fraud SOP playbooks with sliding-window chunking | **Hit@1 = 100%**, **Hit@3 = 100%**, **MRR@3 = 1.0000** | [`10_queries_benchmark.md`](./sentinel-policy-retrieval/outputs/policy_retrieval_10_queries_benchmark.md) | [Filtered Playbooks](./sentinel-policy-retrieval/outputs/payload_filtered_playbooks_results.json) |
 | **6** | [**`sentinel-vector-search-engine`**](./sentinel-vector-search-engine/) | NumPy, BLAS, Qdrant | Mathematical first-principles 3072-d vector search, unit-sphere L2 norm proof (`‖u - v‖² = 2(1 - u · v)`), HNSW scaling benchmarks | 100% Qdrant parity (`│Δ│ <= 2.75e-07`), 10.88x BLAS / 14.70x HNSW p50 speedup @ 10k | [`internals_audit.json`](./sentinel-vector-search-engine/outputs/vector_internals_verification_report.json) | [Post 6 Showcase](./sentinel-vector-search-engine/outputs/linkedin_post6_vector_search_showcase.png) • [HNSW Benchmarks](./sentinel-vector-search-engine/outputs/vector_search_benchmarks.png) |
-| **7** | [**`sentinel-rag-investigator`**](./sentinel-rag-investigator/) | FastAPI, Pydantic, Uvicorn | Real-time Polyglot RAG Assistant (`POST /explain`) orchestrating Postgres, Mongo, Neo4j, and Qdrant into grounded JSON cases | **p50 = 2.44 ms**, **p99 = 4.78 ms** (SLA <= 250 ms), 100% Grounding | [`hit_at_5_benchmark.md`](./sentinel-rag-investigator/outputs/hit_at_5_retrieval_benchmark.md) | [Polyglot Diagram](./sentinel-rag-investigator/architecture/polyglot_architecture_diagram.png) |
+| **7** | [**`sentinel-rag-investigator`**](./sentinel-rag-investigator/) | FastAPI, Pydantic v2, Uvicorn | Real-time Polyglot RAG Assistant (`POST /explain`) orchestrating Postgres, Mongo, Neo4j, and Qdrant into grounded JSON cases | **p50 = 15.75 ms**, **p99 = 37.39 ms** (SLA <= 250 ms), 100% Grounding | [`hit_at_5_benchmark.md`](./sentinel-rag-investigator/outputs/hit_at_5_retrieval_benchmark.md) | [Post 7 Showcase](./sentinel-rag-investigator/outputs/linkedin_post7_rag_investigator_showcase.png) • [Polyglot Diagram](./sentinel-rag-investigator/architecture/polyglot_architecture_diagram.png) |
 | **8** | [**`sentinel_gpu_compute_sizing_and_granularity`** (`sentinel-gpu-compute-sizing`)](./sentinel-gpu-compute-sizing/) | PyTorch 2.2, CUDA, LoRA | Analytical FLOPs compute sizing (6ND vs 4ND), Tensor Core FP16/BF16 profiling, 2,800 TPS peak hardware allocation | **Cost <= Rs. 4.00 / 1k txns**, 2,800 TPS cluster sized | [`compute_sizing.json`](./sentinel-gpu-compute-sizing/outputs/compute_sizing_report.json) | [GPU Telemetry](./sentinel-gpu-compute-sizing/outputs/gpu_utilization_chart.png) |
 
 ---
@@ -86,7 +86,7 @@ Every subsystem is validated against strict service-level agreements (SLAs) and 
 | Dimension / SLA | Baseline (Pre-Sentinel) | Production Target | Verified Sentinel Benchmark | Status |
 | :--- | :--- | :--- | :--- | :---: |
 | **Throughput & Capacity** | 1,000 TPS sustained | 2,800 TPS peak capacity | **2,800 TPS peak cluster provisioned** | **PASS** |
-| **Scoring Latency (`OBJ-10`)** | Static rules (variable) | p50 <= 80 ms, p99 <= 250 ms | **p50 = 2.44 ms**, **p99 = 4.78 ms** | **PASS** |
+| **Scoring Latency (`OBJ-10`)** | Static rules (variable) | p50 <= 80 ms, p99 <= 250 ms | **p50 = 15.75 ms**, **p99 = 37.39 ms** | **PASS** |
 | **Fail-Open Circuit Breaker** | None (timeout failures) | Hard cutoff at 300 ms | **Deterministic fail-open active** | **PASS** |
 | **Fraud Loss Rate (`OBJ-07`)** | 9.8 bps (0.098% of GPV) | <= 6.4 bps (>= 34.7% cut) | **<= 6.4 bps** (Ring detection active) | **PASS** |
 | **False Decline Rate (`OBJ-08`)** | 2.3% (22k reviews/day) | <= 1.4% (<= 13k reviews/day) | **<= 1.4%** (Grounded RAG scoring) | **PASS** |
@@ -361,15 +361,19 @@ sentinel-fraud-intelligence/
 ├── sentinel-rag-investigator/                   # Subsystem 7: Real-time FastAPI RAG Assistant (POST /explain)
 │   ├── app/
 │   │   ├── main.py                              # FastAPI service (POST /explain, GET /health, GET /metrics)
-│   │   ├── orchestrator.py                      # 3-store context hydration & Pydantic JSON grounding
-│   │   └── policy_corpus.py                     # In-memory vector corpus & offline semantic embedder
+│   │   ├── orchestrator.py                      # 3-store context hydration & Pydantic v2 JSON grounding
+│   │   └── policy_corpus.py                     # 220-doc policy corpus & 3072-d Qdrant/offline retriever
+│   ├── scripts/
+│   │   ├── sentinel_data_loader.py              # 3-tier telemetry loader & DPDP/PCI-DSS privacy gate
+│   │   └── generate_linkedin_post7_visual.py    # LinkedIn Post 7/8 split-screen visual generator
 │   ├── run_investigator_rag_pipeline.py         # 10-case validation pipeline & SLA audit runner
 │   ├── architecture/
 │   │   ├── polyglot_architecture_diagram.png    # 300-DPI high-res architecture blueprint
 │   │   └── polyglot_architecture_diagram.pdf    # Vector PDF architecture blueprint
 │   ├── tests/
-│   │   └── test_api.py                          # Pytest suite validating /health and /explain endpoints
+│   │   └── test_api.py                          # Pytest suite validating /health, /explain, /metrics & privacy
 │   └── outputs/
+│       ├── linkedin_post7_rag_investigator_showcase.png # LinkedIn Post 7/8 split-screen visual showcase
 │       ├── validation_10_explanations.json      # Grounded explanation payloads for 10 validation txns
 │       ├── hit_at_5_retrieval_benchmark.md      # Hit@1=100%, Hit@5=100% formatted retrieval report
 │       ├── hit_at_5_retrieval_benchmark.json    # Machine-readable retrieval benchmarks
