@@ -4,7 +4,6 @@ Generates publication-quality GPU utilization, cluster sizing & cost economics
 diagnostic telemetry chart: outputs/gpu_utilization_chart.png
 """
 
-import json
 from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
@@ -35,10 +34,10 @@ def generate_chart():
     width = 0.35
 
     ax1 = axes[0, 0]
-    rects1 = ax1.bar(x - width/2, tflops, width, label="FP16/BF16 Peak TFLOPS", color="#3b82f6", edgecolor="#60a5fa", alpha=0.9)
+    ax1.bar(x - width/2, tflops, width, label="FP16/BF16 Peak TFLOPS", color="#3b82f6", edgecolor="#60a5fa", alpha=0.9)
     ax1_twin = ax1.twinx()
     ax1_twin.set_facecolor("#111827")
-    rects2 = ax1_twin.bar(x + width/2, bandwidth, width, label="Memory Bandwidth (GB/s)", color="#10b981", edgecolor="#34d399", alpha=0.9)
+    ax1_twin.bar(x + width/2, bandwidth, width, label="Memory Bandwidth (GB/s)", color="#10b981", edgecolor="#34d399", alpha=0.9)
     ax1_twin.tick_params(colors="#e5e7eb", labelsize=10)
     ax1_twin.grid(False)
 
@@ -56,10 +55,10 @@ def generate_chart():
     optimizer = [28.0, 14.0, 0.45, 0.45]
     activations = [8.2, 8.2, 5.8, 5.8]
 
-    p1 = ax2.bar(configs, weights, label="Model Weights", color="#6366f1", width=0.45)
-    p2 = ax2.bar(configs, grads, bottom=weights, label="Gradients", color="#ec4899", width=0.45)
-    p3 = ax2.bar(configs, optimizer, bottom=np.array(weights) + np.array(grads), label="Optimizer States", color="#f59e0b", width=0.45)
-    p4 = ax2.bar(configs, activations, bottom=np.array(weights) + np.array(grads) + np.array(optimizer), label="Activations & KV", color="#06b6d4", width=0.45)
+    ax2.bar(configs, weights, label="Model Weights", color="#6366f1", width=0.45)
+    ax2.bar(configs, grads, bottom=weights, label="Gradients", color="#ec4899", width=0.45)
+    ax2.bar(configs, optimizer, bottom=np.array(weights) + np.array(grads), label="Optimizer States", color="#f59e0b", width=0.45)
+    ax2.bar(configs, activations, bottom=np.array(weights) + np.array(grads) + np.array(optimizer), label="Activations & KV", color="#06b6d4", width=0.45)
 
     # Threshold lines for 24GB L4 and 48GB A6000
     ax2.axhline(24, color="#e11d48", linestyle="--", linewidth=1.5, label="24 GB Limit (NVIDIA L4)")
@@ -71,7 +70,6 @@ def generate_chart():
     # Panel 3: 2,800 TPS Peak Cluster Provisioning & Sizing
     ax3 = axes[1, 0]
     components = ["Inline Scoring\n(8x L4 @ 350 TPS)", "Async RAG\n(2x L4 @ 1400 TPS)", "Total Cluster\n(10x L4 Fleet)"]
-    tps_capacity = [2800, 2800, 2800]
     utilization_pct = [81.5, 68.2, 78.8]
 
     bars = ax3.bar(components, utilization_pct, color=["#3b82f6", "#8b5cf6", "#10b981"], width=0.42, edgecolor="#9ca3af")

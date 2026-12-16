@@ -5,6 +5,8 @@
 *.pem
 *.ppk
 *.key
+*.crt
+*.p12
 
 # Local Telemetry Dumps & Binary Artifacts (DPDP Act 2023 / PCI-DSS v4.0)
 sentinel_data/
@@ -13,6 +15,12 @@ data/
 *.npz
 *.dump
 *.bson
+*.db
+*.sqlite
+*.sqlite3
+*.docx
+*.tmp
+*.log
 
 # Whitelist committed sample verification artifacts
 !**/outputs/*.csv
@@ -20,9 +28,13 @@ data/
 !**/outputs/*.md
 !**/outputs/*.txt
 !**/outputs/*.png
+outputs/temp_*
 
-# Python Bytecode & Virtual Environments
+# Python Bytecode, Caches & Virtual Environments
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .venv/
 venv/

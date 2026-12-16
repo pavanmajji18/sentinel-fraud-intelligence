@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import http.server
 import json
-import math
 import os
 import platform
 import socketserver
@@ -31,7 +30,7 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
 import numpy as np
 
@@ -48,11 +47,11 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 try:
-    from scripts.sentinel_data_loader import enforce_data_privacy_guardrails, load_sentinel_tables
+    from scripts.sentinel_data_loader import load_sentinel_tables
     LOADER_AVAILABLE = True
 except ImportError:
     try:
-        from sentinel_data_loader import enforce_data_privacy_guardrails, load_sentinel_tables
+        from sentinel_data_loader import load_sentinel_tables
         LOADER_AVAILABLE = True
     except ImportError:
         LOADER_AVAILABLE = False
@@ -321,7 +320,7 @@ class TelemetryHTTPHandler(http.server.BaseHTTPRequestHandler):
     <div class="kv">
       <div><strong>Backend:</strong></div><div>{gemm.get("backend")}</div>
       <div><strong>Matrix Shape:</strong></div><div>{gemm.get("matrix_shape")} ({gemm.get("iterations")} iters)</div>
-      <div><strong>Total FLOPs Executed:</strong></div><div>{gemm.get("total_flops_executed"):,}</div>
+      <div><strong>Total FLOPs Executed:</strong></div><div>{gemm.get("total_flops_executed", 0):,}</div>
       <div><strong>Host Measured Throughput:</strong></div><div>{gemm.get("measured_host_gflops")} GFLOPS</div>
       <div><strong>RTX A6000 Effective FP16 (42% MFU):</strong></div><div>{gemm.get("rtx_a6000_fp16_effective_tflops_at_42pct_mfu")} TFLOPS ({gemm.get("rtx_a6000_expected_wall_time_ms")} ms)</div>
     </div>
@@ -329,8 +328,8 @@ class TelemetryHTTPHandler(http.server.BaseHTTPRequestHandler):
   <div class="card">
     <h2>3. Mini-LoRA Adapter Forward/Backward Pass (d_model={lora.get("layer_dimension_d_model")}, r={lora.get("lora_rank_r")})</h2>
     <div class="kv">
-      <div><strong>Frozen Base Parameters:</strong></div><div>{lora.get("frozen_base_parameters"):,}</div>
-      <div><strong>Trainable LoRA Parameters:</strong></div><div>{lora.get("trainable_lora_parameters"):,} ({lora.get("trainable_parameter_pct")}%)</div>
+      <div><strong>Frozen Base Parameters:</strong></div><div>{lora.get("frozen_base_parameters", 0):,}</div>
+      <div><strong>Trainable LoRA Parameters:</strong></div><div>{lora.get("trainable_lora_parameters", 0):,} ({lora.get("trainable_parameter_pct")}%)</div>
       <div><strong>Layer Compute Savings:</strong></div><div>{lora.get("lora_compute_savings_pct")}% (4ND vs 6ND)</div>
       <div><strong>Step Latency:</strong></div><div>{lora.get("step_latency_ms")} ms</div>
     </div>
@@ -403,8 +402,14 @@ def main_with_args(
     output_json: str = "",
     offline_mock: bool = False,
 ) -> Dict[str, Any]:
+    if offline_mock:
+        os.environ["SENTINEL_OFFLINE_MOCK"] = "true"
+
     print("=" * 88)
     print("PROJECT SENTINEL — GPU TELEMETRY, PYTORCH BENCHMARK & HTTP SERVER")
+    if offline_mock:
+        os.environ["SENTINEL_OFFLINE_MOCK"] = "true"
+
     print("=" * 88)
 
     # [STAGE 1] Data Governance & Privacy Gate

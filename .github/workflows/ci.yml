@@ -45,3 +45,7 @@ jobs:
         run: |
           pytest sentinel-feature-pipeline/tests/ -v
 
+      - name: Run GPU Compute Sizing Unit Tests
+        run: |
+          pytest sentinel-gpu-compute-sizing/tests/ -v
+

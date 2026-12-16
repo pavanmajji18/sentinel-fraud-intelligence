@@ -72,6 +72,9 @@ data/
 *.sqlite
 *.sqlite3
 *.db
+*.docx
+*.tmp
+*.log
 
 # Whitelist committed sample verification artifacts
 !**/outputs/*.csv
@@ -79,6 +82,7 @@ data/
 !**/outputs/*.md
 !**/outputs/*.txt
 !**/outputs/*.png
+**/outputs/temp_*
 
 # ------------------------------------------------------------------------------
 # 5. Local Database Container Volumes & State

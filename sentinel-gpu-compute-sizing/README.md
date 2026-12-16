@@ -1,5 +1,24 @@
 # Project SENTINEL — GPU Compute Sizing, Live PyTorch Telemetry & Data Granularity Engine
 
+[← Part 7: FastAPI RAG Investigator](../sentinel-rag-investigator/README.md) | [Project SENTINEL Monorepo Root](../README.md)
+
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch 2.2+ CUDA](https://img.shields.io/badge/PyTorch-2.2%2B%20CUDA-EE4C2C?style=flat&logo=pytorch&logoColor=white)](#33-six-stage-telemetry--benchmark-pipeline-gpu_demo_and_serverpy)
+[![7B QLoRA 6.65 GB](https://img.shields.io/badge/7B%20QLoRA-6.65%20GB%20VRAM-7E22CE?style=flat)](#43-exact-vram-footprint-breakdown-full-bf16-vs-lora-bf16-vs-qlora-nf4)
+[![2800 TPS FinOps](https://img.shields.io/badge/2%2C800%20TPS%20FinOps-Rs.%203.59%20%2F%201k%20Txns-success)](#45-sizing-the-2800-tps-real-time-production-inference-cluster--rs-400--1000-txns)
+[![Compliance DPDP Act 2023 & PCI-DSS v4.0](https://img.shields.io/badge/Compliance-DPDP%20Act%202023%20%7C%20PCI--DSS%20v4.0-emerald)](#1-system-context--production-sla-targets)
+[![LinkedIn Post 8/8](https://img.shields.io/badge/LinkedIn%20Series-Post%208%2F8-0A66C2?style=flat&logo=linkedin&logoColor=white)](#linkedin-post-88-visual-showcase)
+
+---
+
+## LinkedIn Post 8/8 Visual Showcase
+
+![Project SENTINEL LinkedIn Post 8/8 GPU Compute Sizing, PyTorch Telemetry & 2,800 TPS FinOps Showcase](outputs/linkedin_post8_gpu_sizing_showcase.png)
+
+*Regenerate anytime via `python3 scripts/generate_linkedin_post8_visual.py` (reads directly from `outputs/compute_sizing_report.json` and `outputs/gpu_telemetry_report.json`).*
+
+---
+
 ## 1. System Context & Production SLA Targets
 
 Project SENTINEL powers real-time payment authorization fraud detection and automated investigator case generation for a **Tier-1 RBI-Regulated Digital Payment Aggregator** processing **4.2 million daily authorizations** (~49 TPS average, **1,000 TPS sustained**, **2,800 TPS festive peak**) across UPI (57.95%), Cards (31.02%), Wallets (6.97%), and Net Banking (4.06%).
@@ -17,25 +36,33 @@ Every architectural and compute-sizing decision in this repository is governed b
 
 ```text
 sentinel-gpu-compute-sizing/
-├── README.md                           # Architecture, compute sizing derivations, and 18-table schema reference
-├── gpu_benchmark.py                    # Direct entrypoint for GEMM FLOPs, Mini-LoRA & telemetry benchmark
-├── gpu_demo.sh                         # Automated SSH + nvidia-smi + PyTorch benchmark + HTTP server orchestrator
-├── gpu_demo_and_server.py              # Live GPU telemetry, GEMM TFLOPS benchmark, Mini-LoRA profiler & HTTP server
-├── compute_sizing_calculator.py        # FLOPs (6ND vs 4ND), VRAM breakdown, 2,800 TPS cluster & granularity engine
+├── README.md                                       # Architecture, compute sizing derivations, and 18-table schema reference
+├── gpu_benchmark.py                                # Direct entrypoint for GEMM FLOPs, Mini-LoRA & telemetry benchmark
+├── gpu_demo.sh                                     # Automated SSH + nvidia-smi + PyTorch benchmark + HTTP server orchestrator
+├── gpu_demo_and_server.py                          # Live GPU telemetry, GEMM TFLOPS benchmark, Mini-LoRA profiler & HTTP server
+├── compute_sizing_calculator.py                    # FLOPs (6ND vs 4ND), VRAM breakdown, 2,800 TPS cluster & granularity engine
 ├── scripts/
-│   ├── sentinel_data_loader.py         # 3-tier telemetry loader with DPDP Act 2023 / PCI-DSS v4.0 privacy gate
-│   └── generate_gpu_chart.py           # Publication-quality 4-panel GPU utilization & cluster sizing chart generator
+│   ├── __init__.py                                 # Package marker for isolated module imports
+│   ├── sentinel_data_loader.py                     # 3-tier telemetry loader with DPDP Act 2023 / PCI-DSS v4.0 privacy gate
+│   ├── generate_gpu_chart.py                       # Publication-quality 4-panel GPU utilization & cluster sizing chart generator
+│   └── generate_linkedin_post8_visual.py           # LinkedIn Post 8/8 1920x1080 @ 300 DPI split-screen showcase generator
+├── tests/
+│   └── test_gpu_compute_sizing.py                  # Hermetic pytest suite (VRAM, 6ND vs 4ND, 2,800 TPS SLA, Mini-LoRA, DPDP)
 ├── outputs/
-│   ├── gpu_utilization_chart.png       # 4-panel publication visualization of compute, VRAM, TPS cluster & economics
-│   ├── gpu_benchmark_report.json       # Verified hardware, GEMM, Mini-LoRA, and HTTP probe output
-│   ├── gpu_telemetry_report.json       # Synchronized live/offline GPU telemetry benchmark report
-│   └── compute_sizing_report.json      # Verified VRAM, training cost matrix, 2,800 TPS sizing & 18-table inventory
-├── requirements.txt                    # Python dependencies (numpy, pandas, torch, matplotlib)
-├── .env.example                        # Sanitized environment configuration template
-└── .gitignore                          # Hardened secret and local telemetry exclusion rules
+│   ├── linkedin_post8_gpu_sizing_showcase.png      # LinkedIn Post 8/8 split-screen FinOps & PyTorch telemetry showcase
+│   ├── gpu_utilization_chart.png                   # 4-panel publication visualization of compute, VRAM, TPS cluster & economics
+│   ├── gpu_benchmark_report.json                   # Verified hardware, GEMM, Mini-LoRA, and HTTP probe output
+│   ├── gpu_telemetry_report.json                   # Synchronized live/offline GPU telemetry benchmark report
+│   └── compute_sizing_report.json                  # Verified VRAM, training cost matrix, 2,800 TPS sizing & 18-table inventory
+├── requirements.txt                                # Python dependencies (numpy, pandas, torch, matplotlib, pillow, pytest)
+├── .env.example                                    # Sanitized environment configuration template
+└── .gitignore                                      # Hardened secret, cache, *.db, *.docx, and local telemetry exclusion rules
 ```
 
-### Visual Telemetry & Cluster Sizing Artifact
+### Visual Telemetry & Cluster Sizing Artifacts
+
+* **LinkedIn Post 8/8 Split-Screen Showcase**: [`outputs/linkedin_post8_gpu_sizing_showcase.png`](outputs/linkedin_post8_gpu_sizing_showcase.png)
+* **4-Panel Compute, VRAM & Economics Diagnostic Chart**: [`outputs/gpu_utilization_chart.png`](outputs/gpu_utilization_chart.png)
 
 ![GPU Compute Telemetry](./outputs/gpu_utilization_chart.png)
 
@@ -43,7 +70,7 @@ sentinel-gpu-compute-sizing/
 
 ### 3.1 Local & CI/CD Verification
 
-Install dependencies and run both verification suites:
+Install dependencies and run the verification suites:
 
 ```bash
 pip install -r requirements.txt
@@ -53,6 +80,12 @@ python3 gpu_demo_and_server.py --verify --output-json outputs/gpu_telemetry_repo
 
 # 2. Run the FLOPS/TFLOPS compute sizing calculator, VRAM analyzer, 2,800 TPS cluster sizer, and 18-table audit
 python3 compute_sizing_calculator.py --offline-mock --verify --output-json outputs/compute_sizing_report.json
+
+# 3. Regenerate the 1920x1080 @ 300 DPI LinkedIn Post 8/8 visual showcase
+python3 scripts/generate_linkedin_post8_visual.py
+
+# 4. Run hermetic unit tests
+pytest tests/ -v
 ```
 
 ### 3.2 Cloud GPU VM Execution over SSH

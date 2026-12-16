@@ -75,7 +75,7 @@ Project SENTINEL is architected into 8 modular, independently testable engineeri
 | **5** | [**`sentinel-policy-retrieval`**](./sentinel-policy-retrieval/) | Qdrant, Gemini Embeddings | Dense vector retrieval over 225 regulatory circulars, master directions, and fraud SOP playbooks with sliding-window chunking | **Hit@1 = 100%**, **Hit@3 = 100%**, **MRR@3 = 1.0000** | [`10_queries_benchmark.md`](./sentinel-policy-retrieval/outputs/policy_retrieval_10_queries_benchmark.md) | [Filtered Playbooks](./sentinel-policy-retrieval/outputs/payload_filtered_playbooks_results.json) |
 | **6** | [**`sentinel-vector-search-engine`**](./sentinel-vector-search-engine/) | NumPy, BLAS, Qdrant | Mathematical first-principles 3072-d vector search, unit-sphere L2 norm proof (`‖u - v‖² = 2(1 - u · v)`), HNSW scaling benchmarks | 100% Qdrant parity (`│Δ│ <= 2.75e-07`), 10.88x BLAS / 14.70x HNSW p50 speedup @ 10k | [`internals_audit.json`](./sentinel-vector-search-engine/outputs/vector_internals_verification_report.json) | [Post 6 Showcase](./sentinel-vector-search-engine/outputs/linkedin_post6_vector_search_showcase.png) • [HNSW Benchmarks](./sentinel-vector-search-engine/outputs/vector_search_benchmarks.png) |
 | **7** | [**`sentinel-rag-investigator`**](./sentinel-rag-investigator/) | FastAPI, Pydantic v2, Uvicorn | Real-time Polyglot RAG Assistant (`POST /explain`) orchestrating Postgres, Mongo, Neo4j, and Qdrant into grounded JSON cases | **p50 = 15.75 ms**, **p99 = 37.39 ms** (SLA <= 250 ms), 100% Grounding | [`hit_at_5_benchmark.md`](./sentinel-rag-investigator/outputs/hit_at_5_retrieval_benchmark.md) | [Post 7 Showcase](./sentinel-rag-investigator/outputs/linkedin_post7_rag_investigator_showcase.png) • [Polyglot Diagram](./sentinel-rag-investigator/architecture/polyglot_architecture_diagram.png) |
-| **8** | [**`sentinel_gpu_compute_sizing_and_granularity`** (`sentinel-gpu-compute-sizing`)](./sentinel-gpu-compute-sizing/) | PyTorch 2.2, CUDA, LoRA | Analytical FLOPs compute sizing (6ND vs 4ND), Tensor Core FP16/BF16 profiling, 2,800 TPS peak hardware allocation | **Cost <= Rs. 4.00 / 1k txns**, 2,800 TPS cluster sized | [`compute_sizing.json`](./sentinel-gpu-compute-sizing/outputs/compute_sizing_report.json) | [GPU Telemetry](./sentinel-gpu-compute-sizing/outputs/gpu_utilization_chart.png) |
+| **8** | [**`sentinel-gpu-compute-sizing`**](./sentinel-gpu-compute-sizing/) | PyTorch 2.2, CUDA, LoRA | Analytical FLOPs compute sizing (6ND vs 4ND), Tensor Core FP16/BF16 profiling, 2,800 TPS peak hardware allocation & 18-table granularity | **Rs. 3.59 / 1k txns** managed (**Rs. 1.51** autoscaled) <= Rs. 4.00 SLA, **p99 = 165 ms** | [`compute_sizing_report.json`](./sentinel-gpu-compute-sizing/outputs/compute_sizing_report.json) | [Post 8 Showcase](./sentinel-gpu-compute-sizing/outputs/linkedin_post8_gpu_sizing_showcase.png) • [GPU Telemetry](./sentinel-gpu-compute-sizing/outputs/gpu_utilization_chart.png) |
 
 ---
 
@@ -380,15 +380,20 @@ sentinel-fraud-intelligence/
 │       └── privacy_and_grounding_audit.json     # 6-gate RAG audit & latency SLA report
 │
 │
-└── sentinel-gpu-compute-sizing/                 # Subsystem 8: `sentinel_gpu_compute_sizing_and_granularity` (GPU Compute Sizing & Granularity)
+└── sentinel-gpu-compute-sizing/                 # Subsystem 8: GPU Compute Sizing, Live Telemetry & 18-Table Granularity
     ├── compute_sizing_calculator.py             # 6ND vs 4ND FLOPs calculator, VRAM sizing & 2,800 TPS cluster
     ├── gpu_benchmark.py                         # Direct entrypoint for GEMM FLOPs, Mini-LoRA & telemetry benchmark
     ├── gpu_demo_and_server.py                   # Live GPU telemetry, GEMM TFLOPS benchmark & HTTP telemetry server
     ├── gpu_demo.sh                              # Automated SSH/local GPU demo runner
     ├── scripts/
+    │   ├── __init__.py                          # Package marker
     │   ├── sentinel_data_loader.py              # Canonical telemetry loader
-    │   └── generate_gpu_chart.py                # 4-panel GPU utilization & cluster sizing chart generator
+    │   ├── generate_gpu_chart.py                # 4-panel GPU utilization & cluster sizing chart generator
+    │   └── generate_linkedin_post8_visual.py    # LinkedIn Post 8/8 split-screen visual generator
+    ├── tests/
+    │   └── test_gpu_compute_sizing.py           # Hermetic pytest suite (VRAM, FLOPs, 2,800 TPS SLA, Mini-LoRA, DPDP)
     └── outputs/
+        ├── linkedin_post8_gpu_sizing_showcase.png # LinkedIn Post 8/8 split-screen FinOps & telemetry showcase
         ├── gpu_utilization_chart.png            # 4-panel publication visualization of compute, VRAM, TPS cluster & economics
         ├── compute_sizing_report.json           # Full VRAM breakdown, training cost matrix & 2,800 TPS sizing
         ├── gpu_benchmark_report.json            # Verified hardware, GEMM, Mini-LoRA, and HTTP probe output

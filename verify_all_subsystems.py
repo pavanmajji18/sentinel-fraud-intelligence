@@ -9,7 +9,7 @@ Executes and audits all 8 specialized subsystems in offline-mock mode:
   5. sentinel-policy-retrieval           : 225-doc regulatory corpus chunking & Qdrant retrieval
   6. sentinel-vector-search-engine       : 3072-d NumPy vs Qdrant vector retrieval & HNSW benchmarks
   7. sentinel-rag-investigator           : FastAPI polyglot RAG investigator assistant (POST /explain)
-  8. sentinel_gpu_compute_sizing_and_granularity (sentinel-gpu-compute-sizing) : Compute sizing (6ND vs 4ND), VRAM & 2,800 TPS cluster
+  8. sentinel-gpu-compute-sizing         : Compute sizing (6ND vs 4ND), VRAM & 2,800 TPS cluster
 
 Usage:
   python verify_all_subsystems.py --audit         # Portfolio hygiene, AST syntax, and artifact audit
@@ -148,6 +148,7 @@ SUBSYSTEMS = [
             "outputs/gpu_telemetry_report.json",
             "outputs/gpu_benchmark_report.json",
             "outputs/gpu_utilization_chart.png",
+            "outputs/linkedin_post8_gpu_sizing_showcase.png",
         ],
     },
 ]
